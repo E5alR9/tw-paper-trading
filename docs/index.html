@@ -113,9 +113,11 @@ const API_URL = "https://api.github.com/repos/E5alR9/tw-paper-trading/contents/d
 const RAW_URL = "https://raw.githubusercontent.com/E5alR9/tw-paper-trading/site-data/data.json";
 const POLL_MS = 75000;
 let useApi = true;
+// 打開網頁先看一般帳本；總覽放最後
+const HOME = "daily";
 const TABS = [
-  ["overview", "總覽"], ["daily", "一般帳本"], ["rank", "排名選股"], ["news", "新聞版"],
-  ["live", "盤中"], ["wide", "盤中多盯"], ["crypto", "加密貨幣"],
+  ["daily", "一般帳本"], ["rank", "排名選股"], ["news", "新聞版"],
+  ["live", "盤中"], ["wide", "盤中多盯"], ["crypto", "加密貨幣"], ["overview", "總覽"],
 ];
 const BENCH = { daily: "BuyHold_0050", rank: "BuyHold_0050", news: "BuyHold_0050", live: "Hold", wide: "Hold", crypto: "Hold" };
 let DATA = null, chart = null, selected = {};
@@ -166,8 +168,8 @@ function freshness() {
 }
 
 function render() {
-  const route = (location.hash.slice(1) || "overview");
-  const tab = TABS.some(([k]) => k === route) ? route : "overview";
+  const route = (location.hash.slice(1) || HOME);
+  const tab = TABS.some(([k]) => k === route && (k === "overview" || DATA.books[k])) ? route : (DATA.books[HOME] ? HOME : "overview");
   $("#nav").innerHTML = TABS.filter(([k]) => k === "overview" || DATA.books[k])
     .map(([k, t]) => `<a href="#${k}"${k === tab ? ' aria-current="page"' : ""}>${t}</a>`).join("") +
     `<a href="about.html">介紹</a>`;
@@ -179,7 +181,7 @@ function render() {
 
 // ---------------------------------------------------------------- 總覽
 function overview() {
-  const cards = TABS.slice(1).filter(([k]) => DATA.books[k]).map(([k, t]) => {
+  const cards = TABS.filter(([k]) => k !== "overview" && DATA.books[k]).map(([k, t]) => {
     const b = DATA.books[k], rows = b.accounts || [];
     if (!rows.length) return `<a class="card" href="#${k}"><span class="t">${t}</span><span class="sub">還沒有帳戶</span></a>`;
     const best = rows.reduce((a, c) => (c.return ?? -9) > (a.return ?? -9) ? c : a, rows[0]);
