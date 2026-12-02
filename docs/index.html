@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>台股模擬盤即時看板</title>
-<meta name="description" content="用假錢照真實行情自動記帳的台股＋加密貨幣模擬盤，每 5 分鐘更新。不是投資建議。">
+<title>台美股模擬盤即時看板</title>
+<meta name="description" content="用假錢照真實行情自動記帳的台股、美股、加密貨幣模擬盤，每 5 分鐘更新。不是投資建議。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M1 12l4-5 3 3 6-8%22 fill=%22none%22 stroke=%22%23c0392b%22 stroke-width=%222%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -88,7 +88,7 @@ footer { color: var(--muted); font-size: 13px; padding-block: 0 40px; }
 <header class="top">
   <div class="wrap">
     <div class="brand">
-      <h1>台股模擬盤即時看板</h1>
+      <h1>台美股模擬盤即時看板</h1>
       <p>假錢・照真實行情自動記帳・不是投資建議</p>
     </div>
     <nav id="nav" aria-label="帳本"></nav>
@@ -117,9 +117,12 @@ let useApi = true;
 const HOME = "daily";
 const TABS = [
   ["daily", "一般帳本"], ["rank", "排名選股"], ["news", "新聞版"],
-  ["live", "盤中"], ["wide", "盤中多盯"], ["crypto", "加密貨幣"], ["overview", "總覽"],
+  ["live", "盤中"], ["wide", "盤中多盯"], ["crypto", "加密貨幣"], ["us", "美股"], ["usnews", "美股X新聞"],
+  ["overview", "總覽"],
 ];
-const BENCH = { daily: "BuyHold_0050", rank: "BuyHold_0050", news: "BuyHold_0050", live: "Hold", wide: "Hold", crypto: "Hold" };
+const BENCH = { daily: "BuyHold_0050", rank: "BuyHold_0050", news: "BuyHold_0050", live: "Hold", wide: "Hold", crypto: "Hold",
+  us: "BuyHold_SPY", usnews: "BuyHold_SPY" };
+const CUR = (b) => b.currency === "USD" ? "美元" : "元";
 let DATA = null, chart = null, selected = {};
 
 const $ = (s) => document.querySelector(s);
@@ -229,7 +232,7 @@ function bookPage(k) {
   const rows = [...(b.accounts || [])].sort((a, c) => (c.return ?? -9) - (a.return ?? -9));
   if (!selected[k]) selected[k] = rows.find((r) => r.name !== BENCH[k])?.name;
   const meta = [];
-  if (b.start) meta.push(`開始 ${b.start}`, `記到 ${b.last}`, `每個帳戶 ${money(b.capital)} 元`);
+  if (b.start) meta.push(`開始 ${b.start}`, `記到 ${b.last}`, `每個帳戶 ${money(b.capital)} ${CUR(b)}`);
   if (intraday) meta.push(`交易日 ${b.session}`, `最後報價 ${b.last_poll || "—"}`, `每個帳戶 ${money(b.capital)} 元`);
   if (crypto) meta.push(`記到 ${b.last_ts ? tpeTime(b.last_ts) : "—"}（台北）`, `每個帳戶 ${money(b.capital)} USDT（跟美元 1:1 的穩定幣）`);
 
@@ -241,7 +244,7 @@ function bookPage(k) {
       <td class="n">${pct(r.return)}</td><td class="n">${pct(r.today)}</td>
       <td class="n">${esc(r.positions ?? "—")}${r.shorts ? `（空 ${esc(r.shorts)}）` : ""}</td><td class="n">${esc(r.trades_today ?? "—")}</td><td class="n">${esc(r.trades ?? "—")}</td></tr>`).join("");
   } else {
-    head = `<th>帳戶</th><th class="n">資產</th><th class="n">報酬</th><th class="n">比 0050</th><th class="n">最大回落</th><th class="n">持股</th><th class="n">成交</th>`;
+    head = `<th>帳戶</th><th class="n">資產</th><th class="n">報酬</th><th class="n">比基準</th><th class="n">最大回落</th><th class="n">持股</th><th class="n">成交</th>`;
     body = rows.map((r) => `<tr tabindex="0" data-name="${esc(r.name)}" class="${r.name === selected[k] ? "sel" : ""}${r.name === BENCH[k] ? " bench" : ""}">
       <td title="${esc(r.name)}">${esc(r.label)}</td><td class="n">${money(r.equity)}</td>
       <td class="n">${pct(r.return)}</td><td class="n">${pct(r.vs)}</td><td class="n">${pct(r.mdd)}</td>
@@ -255,8 +258,16 @@ function bookPage(k) {
       `<tr><td>${esc(t.symbol)} ${esc(t.name)}</td><td class="n">${(Number(t.weight) * 100).toFixed(1)}%</td></tr>`).join("")}</tbody></table></div></section>`;
   }
   if (b.exits && b.exits.length) {
-    extra += `<section class="panel"><h3>因利空賣出</h3><div class="tbl"><table><thead><tr><th>日期</th><th>股票</th></tr></thead><tbody>${
-      b.exits.map((e) => `<tr><td>${esc(e.date)}</td><td>${esc(e.symbol)} ${esc(e.name || "")}</td></tr>`).join("")}</tbody></table></div></section>`;
+    extra += `<section class="panel"><h3>因利空賣出</h3><div class="tbl"><table><thead><tr><th>日期</th><th>股票</th>${b.exits.some((e) => e.reason) ? "<th>理由</th>" : ""}</tr></thead><tbody>${
+      b.exits.map((e) => `<tr><td>${esc(e.date)}</td><td>${esc(e.symbol)} ${esc(e.name || "")}</td>${b.exits.some((x) => x.reason) ? `<td style="white-space:normal">${esc(e.reason || "")}</td>` : ""}</tr>`).join("")}</tbody></table></div></section>`;
+  }
+  if (k === "usnews") {
+    const j = b.judgment;
+    const vcls = (v) => v === "利多" ? "up" : v === "利空" ? "down" : "";
+    extra = `<section class="panel"><h3>最新的 X 判斷${j ? `（台北 ${esc(j.judged_at)}，Grok 搜 X）` : ""}</h3>${j ? `<div class="tbl"><table><thead><tr><th>股票</th><th>判斷</th><th>理由</th></tr></thead><tbody>${
+      j.items.map((it) => `<tr><td>${esc(it.symbol)} ${esc(it.name || "")}</td><td class="${vcls(it.verdict)}">${esc(it.verdict)}</td><td style="white-space:normal;min-width:16em">${esc(it.reason)}</td></tr>`).join("")
+      }</tbody></table></div><p class="hint">只採用美股開盤（美東 09:30）以前做好的判斷。利空才會賣出，利多、中性照樣抱著。</p>`
+      : `<p class="desc">還沒有判斷。Grok 每個美股交易日台北 21:00 左右會搜一次 X。</p>`}</section>` + extra;
   }
   if (b.quotes && b.quotes.length) {
     const chg = (q) => q.prev_close ? q.price / q.prev_close - 1 : null;
