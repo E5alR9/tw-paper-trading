@@ -1,0 +1,1 @@
+[2026-12-02 01:37:41] 這次先不處理：證交所資料抓不到：https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX {'date': '20251013', 'type': 'ALLBUT0999', 'response': 'json'} 失敗：HTTP 307
