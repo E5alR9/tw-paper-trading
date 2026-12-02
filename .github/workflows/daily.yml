@@ -1,0 +1,72 @@
+# 每日模擬盤：台股收盤後補跑到最新交易日，帳本存回這個 repo 的 ledger/。只用假錢，不碰真錢。
+name: 每日模擬盤
+
+on:
+  schedule:
+    - cron: "0 10 * * 1-5"   # 台北 18:00（週一到週五；證交所三大法人約 16 點後公布）
+  workflow_dispatch:          # 也可以在 Actions 頁面手動按「Run workflow」
+
+permissions:
+  contents: write             # 要把帳本 commit 回 repo
+
+concurrency:
+  group: daily-paper          # 同一時間只跑一個，避免兩次同時改帳本
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300      # 第一次要從證交所補一年多的資料（每 2 秒一次請求），要比較久
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}   # 拿分支最新的帳本（重跑舊的 run 時也是），不會從舊帳本重算、推不上去
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      # 證交所資料庫（warehouse/market.db）太大不能放進 repo，放在 Actions 快取：每次接著上次的補
+      - name: 取回資料庫
+        uses: actions/cache/restore@v4
+        with:
+          path: warehouse
+          key: warehouse-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: warehouse-
+
+      - name: 第一次：建立測試帳本
+        run: |
+          mkdir -p warehouse ledger
+          if [ ! -f ledger/state.json ]; then python paper_trade.py init --state ledger/state.json; fi
+          if [ ! -f ledger/rank_state.json ]; then python paper_trade.py init-rank --state ledger/state.json; fi
+
+      - name: 補跑到最新交易日
+        run: python paper_trade.py run --state ledger/state.json
+
+      - name: 目前成績
+        if: always()
+        run: python paper_trade.py status --state ledger/state.json || true
+
+      # 失敗也存：資料補到一半，下次從這裡接著補
+      - name: 存資料庫
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: warehouse
+          key: warehouse-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: 帳本存回 repo
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ledger
+          git diff --cached --quiet && exit 0
+          git commit -m "模擬盤 $(TZ=Asia/Taipei date +%F)"
+          git pull --rebase --quiet || true
+          git push
