@@ -40,10 +40,17 @@ jobs:
           restore-keys: warehouse-
 
       - name: 第一次：建立測試帳本
+        # 公開資訊觀測站對 GitHub 的機器時好時壞（偶爾查不到網址、加密握手失敗）：失敗就等 2 分鐘再試，
+        # 抓過的月份不會重抓，每次接著補
         run: |
           mkdir -p warehouse ledger
-          if [ ! -f ledger/state.json ]; then python paper_trade.py init --state ledger/state.json; fi
-          if [ ! -f ledger/rank_state.json ]; then python paper_trade.py init-rank --state ledger/state.json; fi
+          for i in 1 2 3 4 5 6; do
+            [ -f ledger/state.json ] || python paper_trade.py init --state ledger/state.json || true
+            [ -f ledger/rank_state.json ] || python paper_trade.py init-rank --state ledger/state.json || true
+            [ -f ledger/state.json ] && [ -f ledger/rank_state.json ] && exit 0
+            echo "第 $i 次沒建好，2 分鐘後再試"; sleep 120
+          done
+          exit 1
 
       - name: 補跑到最新交易日
         run: python paper_trade.py run --state ledger/state.json
