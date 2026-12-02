@@ -1,1 +1,3 @@
 [2026-12-02 01:37:41] 這次先不處理：證交所資料抓不到：https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX {'date': '20251013', 'type': 'ALLBUT0999', 'response': 'json'} 失敗：HTTP 307
+[2026-12-02 02:06:12] 模擬盤建立完成：18 個帳戶，起始日 2026-12-01，28 筆單會在下一個交易日開盤成交
+[2026-12-02 02:17:01] 這次先不處理：證交所資料抓不到：https://mopsov.twse.com.tw/nas/t21/sii/t21sc03_114_5_0.html None 失敗：HTTPSConnectionPool(host='mopsov.twse.com.tw', port=443): Max retries exceeded with url: /nas/t21/sii/t21sc03_114_5_0.html (Caused by NameResolutionError("HTTPSConnection(host='mopsov.twse.com.tw', port=443): Failed to resolve 'mopsov.twse.com.tw' ([Errno -5] No address associated with hostname)"))
