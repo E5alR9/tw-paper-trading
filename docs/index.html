@@ -117,12 +117,12 @@ let useApi = true;
 const HOME = "daily";
 const TABS = [
   ["daily", "一般帳本"], ["rank", "排名選股"], ["news", "新聞版"],
-  ["live", "盤中"], ["wide", "盤中多盯"], ["crypto", "加密貨幣"], ["us", "美股"], ["usnews", "美股X新聞"],
+  ["live", "盤中"], ["wide", "盤中多盯"], ["crypto", "加密貨幣"], ["us", "美股"], ["usnews", "美股X新聞"], ["macro", "X全球避險"],
   ["overview", "總覽"],
 ];
 const BENCH = { daily: "BuyHold_0050", rank: "BuyHold_0050", news: "BuyHold_0050", live: "Hold", wide: "Hold", crypto: "Hold",
-  us: "BuyHold_SPY", usnews: "BuyHold_SPY" };
-const CUR = (b) => b.currency === "USD" ? "美元" : "元";
+  us: "BuyHold_SPY", usnews: "BuyHold_SPY", macro: "Hold_0050" };
+const CUR = (b) => b.currency === "USD" ? "美元" : b.currency === "MIXED" ? "（0050 是台幣，SPY、比特幣是美元）" : "元";
 let DATA = null, chart = null, selected = {};
 
 const $ = (s) => document.querySelector(s);
@@ -258,8 +258,9 @@ function bookPage(k) {
       `<tr><td>${esc(t.symbol)} ${esc(t.name)}</td><td class="n">${(Number(t.weight) * 100).toFixed(1)}%</td></tr>`).join("")}</tbody></table></div></section>`;
   }
   if (b.exits && b.exits.length) {
-    extra += `<section class="panel"><h3>因利空賣出</h3><div class="tbl"><table><thead><tr><th>日期</th><th>股票</th>${b.exits.some((e) => e.reason) ? "<th>理由</th>" : ""}</tr></thead><tbody>${
-      b.exits.map((e) => `<tr><td>${esc(e.date)}</td><td>${esc(e.symbol)} ${esc(e.name || "")}</td>${b.exits.some((x) => x.reason) ? `<td style="white-space:normal">${esc(e.reason || "")}</td>` : ""}</tr>`).join("")}</tbody></table></div></section>`;
+    const mac = k === "macro";
+    extra += `<section class="panel"><h3>${mac ? "X 版換成現金／買回的紀錄" : "因利空賣出"}</h3><div class="tbl"><table><thead><tr><th>日期</th><th>${mac ? "帳戶" : "股票"}</th>${b.exits.some((e) => e.reason) ? "<th>理由</th>" : ""}</tr></thead><tbody>${
+      b.exits.map((e) => `<tr><td>${esc(e.date)}</td><td>${mac ? `${esc(DATA_LABEL(e.symbol))}：${esc(e.name || "")}` : `${esc(e.symbol)} ${esc(e.name || "")}`}</td>${b.exits.some((x) => x.reason) ? `<td style="white-space:normal">${esc(e.reason || "")}</td>` : ""}</tr>`).join("")}</tbody></table></div></section>`;
   }
   if (k === "usnews") {
     const j = b.judgment;
