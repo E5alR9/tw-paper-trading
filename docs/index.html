@@ -122,7 +122,7 @@ const TABS = [
 ];
 const BENCH = { daily: "BuyHold_0050", rank: "BuyHold_0050", news: "BuyHold_0050", live: "Hold", wide: "Hold", crypto: "Hold",
   us: "BuyHold_SPY", usnews: "BuyHold_SPY", macro: "Hold_0050" };
-const CUR = (b) => b.currency === "USD" ? "美元" : b.currency === "MIXED" ? "（0050 是台幣，SPY、比特幣是美元）" : "元";
+const CUR = (b) => b.currency === "USD" ? "美元" : b.currency === "MIXED" ? "（0050、台指期是台幣，SPY、比特幣是美元）" : "元";
 let DATA = null, chart = null, selected = {};
 
 const $ = (s) => document.querySelector(s);
