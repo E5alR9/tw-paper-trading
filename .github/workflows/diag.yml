@@ -1,0 +1,38 @@
+# 檢查用：從 GitHub 的機器看證交所、公開資訊觀測站回什麼（只能手動觸發，每個網址只問一次）
+name: 檢查證交所連線
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: curl 看回應標頭
+        run: |
+          for u in \
+            "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20251013&type=ALLBUT0999&response=json" \
+            "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL" \
+            "https://mopsov.twse.com.tw/nas/t21/sii/t21sc03_114_10_0.html" \
+            "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"; do
+            echo "=== $u"
+            curl -sS -o body.txt -D - -A "Mozilla/5.0" --max-time 30 "$u" | head -20 || true
+            echo "--- body $(wc -c < body.txt) bytes:"; head -c 300 body.txt; echo
+            sleep 3
+          done
+
+      - name: python requests 跟著轉址走
+        run: |
+          python3 - <<'EOF'
+          import time, requests
+          s = requests.Session()
+          u = "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX"
+          p = {"date": "20251013", "type": "ALLBUT0999", "response": "json"}
+          for i in range(2):
+              r = s.get(u, params=p, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}, timeout=30)
+              print(i, r.status_code, "history:", [(h.status_code, h.headers.get("Location")) for h in r.history])
+              print("  location:", r.headers.get("Location"), "cookies:", list(s.cookies.keys()))
+              print("  body:", r.text[:200].replace("\n", " "))
+              time.sleep(3)
+          EOF
