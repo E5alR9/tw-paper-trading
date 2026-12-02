@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>台股模擬盤：這是什麼</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 版面：單欄文件，像券商的對帳單——左邊細欄放標籤，右邊放內容；台股慣例紅漲綠跌 */
+:root {
+  --bg: #f6f7f5;
+  --paper: #ffffff;
+  --ink: #1d2320;
+  --muted: #5d6762;
+  --rule: #dfe3df;
+  --accent: #1f5f8b;
+  --up: #c0392b;      /* 漲：紅 */
+  --down: #1e8449;    /* 跌：綠 */
+  --chip: #eef2ef;
+  --f-display: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  --f-body: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121715; --paper: #1a201d; --ink: #e4e9e6; --muted: #9aa5a0; --rule: #2d3531;
+    --accent: #6fb3e0; --up: #ff6b5e; --down: #4cc47d; --chip: #232b27; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121715; --paper: #1a201d; --ink: #e4e9e6; --muted: #9aa5a0; --rule: #2d3531;
+  --accent: #6fb3e0; --up: #ff6b5e; --down: #4cc47d; --chip: #232b27; color-scheme: dark;
+}
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.75 var(--f-body); }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header { display: grid; gap: 12px; padding-bottom: 28px; border-bottom: 2px solid var(--ink); }
+.eyebrow { font: 500 13px/1 var(--f-mono); letter-spacing: .08em; color: var(--muted); }
+h1 { font: 900 clamp(30px, 6vw, 44px)/1.2 var(--f-display); margin: 0; text-wrap: balance; }
+.lede { font-size: 18px; margin: 0; max-width: 40em; }
+.stamp { display: flex; flex-wrap: wrap; gap: 8px; }
+.stamp span { font: 500 13px/1 var(--f-body); background: var(--chip); border: 1px solid var(--rule); padding: 7px 10px; border-radius: 3px; }
+section { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 24px; padding: 32px 0; border-bottom: 1px solid var(--rule); }
+section > h2 { font: 600 19px/1.4 var(--f-display); margin: 0; color: var(--accent); }
+section > div { min-width: 0; }
+section p { margin: 0 0 12px; max-width: 40em; }
+section p:last-child { margin-bottom: 0; }
+h3 { font: 700 16px/1.5 var(--f-body); margin: 20px 0 6px; }
+h3:first-child { margin-top: 0; }
+ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.tbl { overflow-x: auto; margin: 4px 0 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 700; font-size: 13px; color: var(--muted); letter-spacing: .04em; border-bottom: 1px solid var(--ink); white-space: nowrap; }
+td.num, th.num { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.up { color: var(--up); } .down { color: var(--down); }
+code { font: 14px var(--f-mono); background: var(--chip); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+.day { list-style: none; padding: 0; display: grid; gap: 0; }
+.day li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; padding: 9px 0; border-bottom: 1px dashed var(--rule); }
+.day li:last-child { border-bottom: 0; }
+.day time { font: 500 15px/1.75 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--accent); }
+.note { font-size: 14px; color: var(--muted); }
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 12px; }
+.flow b { font-weight: 500; background: var(--paper); border: 1px solid var(--rule); padding: 6px 10px; border-radius: 3px; font-size: 14px; }
+.flow i { font-style: normal; color: var(--muted); }
+.finding { border-left: 3px solid var(--ink); padding: 2px 0 2px 14px; margin: 0 0 14px; }
+.finding:last-child { margin-bottom: 0; }
+.finding strong { display: block; }
+footer { padding-top: 24px; font-size: 14px; color: var(--muted); }
+a { color: var(--accent); }
+@media (max-width: 640px) {
+  section { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 26px 0; }
+  .day li { grid-template-columns: 78px minmax(0, 1fr); gap: 10px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">台股＋加密貨幣 · 假錢模擬交易 · 2026-12-02</div>
+    <h1>trading-mvp 模擬盤</h1>
+    <p class="lede">用假錢、照真實行情，自動幫好幾套投資方法記帳，看哪一套真的贏得過「買 0050 抱著不動」。從頭到尾不碰真錢、不開戶、不下真的單。</p>
+    <div class="stamp"><span>台股＋加密貨幣</span><span>每天自動跑</span><span>只用官方公開資料</span><span>兩台電腦接力</span></div>
+  </header>
+
+  <section>
+    <h2>為什麼做</h2>
+    <div>
+      <p>最終想要全自動交易，但在那之前要先證明方法有用。所以先用模擬盤一天一天往前記帳：每個方法開一個 100 萬的假帳戶，收盤後照規則買賣，跟 0050 比。</p>
+      <p>規則是：<strong>找到穩定贏 0050 的方法之前，不碰真錢。</strong>帳本一旦開始就不重來，累積越久越有參考價值。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>正在跑的帳本</h2>
+    <div>
+      <div class="tbl"><table>
+        <thead><tr><th>帳本</th><th>在測什麼</th><th class="num">帳戶</th><th>多久動一次</th></tr></thead>
+        <tbody>
+          <tr><td>一般帳本</td><td>15 檔權值股，16 種技術指標策略（均線、RSI、MACD、布林通道…）加一個決策模型，0050 當基準</td><td class="num">18</td><td>每天收盤後</td></tr>
+          <tr><td>排名選股</td><td>每月替市值前 150 大打分數（月營收、法人買賣、動能、價值…），指數增強、市值加權、前 20 名三種做法</td><td class="num">7</td><td>每月第一個交易日換股</td></tr>
+          <tr><td>新聞版</td><td>Claude 讀公開資訊觀測站的重大訊息判斷利多／利空，利空就避開，跟不看新聞的對照組比</td><td class="num">3</td><td>每天判斷，每月換股</td></tr>
+          <tr><td>盤中監控</td><td>同樣 15 檔，盤中每 10 秒看一次即時報價：急跌停損、開盤區間突破、均價順勢、跳空反彈等當沖做法</td><td class="num">8</td><td>09:00～13:30</td></tr>
+          <tr><td>盤中多盯</td><td>同一套盤中做法放大到上市前 100 ＋上櫃前 50 檔</td><td class="num">8</td><td>每 20 秒</td></tr>
+          <tr><td>加密貨幣</td><td>19 個主要幣（對 USDT），只抱著 vs 幾種當沖做法，另有可以放空的版本</td><td class="num">8</td><td>24 小時、每分鐘</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">每本帳本的即時成績在 <a href="./">看板</a>，每 5 分鐘更新。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>怎麼記帳</h2>
+    <div>
+      <ul>
+        <li><strong>不偷看：</strong>收盤後才算訊號，下一個交易日用開盤價成交。新聞版只採用開盤前就做好的判斷。</li>
+        <li><strong>算進成本：</strong>每筆加 0.1% 滑價，扣手續費和證交稅。盤中用最佳買賣價成交，零股當沖照 0.3% 稅。</li>
+        <li><strong>配息配股照實入帳：</strong>除權息、減資、分割都照官方資料調整股數和現金。</li>
+        <li><strong>資料怪就停：</strong>開盤或收盤超過漲跌停又解釋不了，那天先不記帳，等人確認。</li>
+        <li><strong>錢不多：</strong>每檔分到約 6.6 萬，大多是零股，所以實際成交價會跟開盤價有一點落差。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>資料從哪來</h2>
+    <div>
+      <ul>
+        <li>證交所：每日全市場行情、三大法人、除權息、減資、月底本益比（存在本機資料庫，可以回推到 2011 年）</li>
+        <li>櫃買中心：上櫃每日行情</li>
+        <li>公開資訊觀測站：月營收、重大訊息</li>
+        <li>Yahoo：盤中 1 分 K（只保留一週，所以每天自己存）</li>
+        <li>加密貨幣交易所的公開行情（不用帳號）</li>
+      </ul>
+      <p class="note" style="margin-top:12px">向證交所要資料大約 2 秒一次，免得被封鎖。FinMind 只在少數情況拿來查配息金額。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>一天的流程</h2>
+    <div>
+      <ul class="day">
+        <li><time>08:55</time><span>盤中監控起床，等開盤</span></li>
+        <li><time>09:00</time><span>開盤，盤中帳本每 10 秒、多盯每 20 秒看一次報價</span></li>
+        <li><time>09:10</time><span>Claude 檢查盤中監控有沒有在跑</span></li>
+        <li><time>13:30</time><span>收盤，當沖帳戶用收盤價平倉</span></li>
+        <li><time>13:45</time><span>Claude 檢查：抓重大訊息、判斷利多利空</span></li>
+        <li><time>15:00</time><span>每日記帳：補資料庫、跑一般帳本、排名選股、新聞版，順便存分 K 和上櫃行情</span></li>
+        <li><time>17:30</time><span>再記一次（三大法人比較晚公布）</span></li>
+        <li><time>17:45</time><span>Claude 再檢查一次、補判斷新聞</span></li>
+        <li><time>全天</time><span>加密貨幣每分鐘一輪，關機期間的 K 線開機後自動補回來重播</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>兩台電腦接力</h2>
+    <div>
+      <p>帳本只有一本，主要在一台雲端 Linux 主機上跑，家裡的桌機待命。兩台用 Syncthing 同步程式和帳本快照。</p>
+      <div class="flow"><b>雲端主機在跑</b><i>→</i><b>超過 10 分鐘沒心跳</b><i>→</i><b>桌機接手、跳通知</b><i>→</i><b>主機連續醒著 30 分鐘</b><i>→</i><b>交還</b></div>
+      <p>雲端主機沒人用時會被整台暫停，所以實際上常常是桌機在跑。交接時先停下、寫一份最後的帳本快照，另一台才接，不會兩台同時改帳本。</p>
+      <h3>防止帳本壞掉</h3>
+      <ul>
+        <li>存檔先寫暫存檔、確實寫進硬碟再換掉，斷電也不會寫一半</li>
+        <li>每天自動備份所有帳本，留 30 天；讀到壞檔自動改用最近的備份</li>
+        <li>有自動測試演練盤中當機、斷網、收盤價沒出來、收盤前當機到隔天</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>目前學到的</h2>
+    <div>
+      <p class="finding"><strong>技術指標策略都沒贏</strong>15 檔權值股、5 年回測，沒有一個技術策略贏過買進持有或 0050。</p>
+      <p class="finding"><strong>選股頂多跟 0050 打平</strong>指數增強 2020～2026 跟 0050 差不多（24 種起點組合只贏 4 種）。2012～2019 的「期末考」只考一次，兩個最好的方法都輸（年化 11.6%、11.7% vs 0050 12.9%），差距大約就是每月換股的成本。再試 19 種變化也全部沒過。</p>
+      <p class="finding"><strong>盤中當沖扣完成本不賺</strong>參數掃了上萬次，零股稅、手續費加一檔價差，比盤中抓得到的優勢還大。</p>
+      <p class="finding"><strong>要測很久才分得出輸贏</strong>指數增強跟 0050 每年差 5% 的話，要 2～4 年才看得出是實力還是運氣。所以模擬盤就一直跑下去。</p>
+    </div>
+  </section>
+
+  <footer><a href="./">← 回到即時看板</a>・全部都是假錢模擬，不是投資建議。・<a href="https://github.com/E5alR9/tw-paper-trading">原始碼</a></footer>
+</div>
+
+</body>
+</html>

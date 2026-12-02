@@ -7,3 +7,4 @@ venv/
 warehouse/
 # 帳本旁邊的鎖檔
 ledger/run.lock
+docs/data.local.json

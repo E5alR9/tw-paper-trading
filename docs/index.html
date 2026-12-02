@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>台股模擬盤即時看板</title>
+<meta name="description" content="用假錢照真實行情自動記帳的台股＋加密貨幣模擬盤，每 5 分鐘更新。不是投資建議。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M1 12l4-5 3 3 6-8%22 fill=%22none%22 stroke=%22%23c0392b%22 stroke-width=%222%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 版面：上方帳本分頁＋每本一頁（摘要→表格→曲線→成交）；台股慣例紅漲綠跌 */
+:root {
+  --bg: #f4f6f4; --paper: #ffffff; --ink: #1c2320; --muted: #5f6964; --rule: #dde2de; --chip: #ecf0ed;
+  --accent: #1f5f8b; --short: #6b4aa5; --up: #c0392b; --down: #1e8449; --line: #b9c2bd; --warn-bg: #fff4d6; --warn: #7a5a00;
+  --f-display: "Noto Serif TC", "PMingLiU", serif;
+  --f-body: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111614; --paper: #1a201d; --ink: #e3e9e5; --muted: #9ba6a0; --rule: #2c3430; --chip: #222a26;
+    --accent: #72b6e2; --short: #b99cf0; --up: #ff6b5e; --down: #4cc47d; --line: #46514b; --warn-bg: #3a3014; --warn: #f2d27a; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.7 var(--f-body); }
+a { color: var(--accent); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+header.top { background: var(--paper); border-bottom: 1px solid var(--rule); padding-top: env(safe-area-inset-top); }
+.brand { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding-block: 16px 10px; }
+.brand h1 { margin: 0; font: 900 24px/1.2 var(--f-display); }
+.brand p { margin: 0; color: var(--muted); font-size: 13px; }
+nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+nav::after { content: ""; flex: none; width: 24px; }
+nav a { flex: none; padding: 12px 11px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; font-weight: 500; white-space: nowrap; }
+nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
+nav a:focus-visible, button:focus-visible, tr[tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fresh { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding-block: 12px; font-size: 13px; color: var(--muted); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--down); display: inline-block; margin-right: 6px; }
+.dot.stale { background: var(--warn); }
+.banner { background: var(--warn-bg); color: var(--warn); padding: 10px 14px; border-radius: 4px; margin-bottom: 14px; font-size: 14px; }
+main { padding-block: 8px 48px; display: grid; gap: 20px; }
+.panel { background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: 18px; min-width: 0; }
+.panel h2 { margin: 0 0 4px; font: 700 20px/1.4 var(--f-display); }
+.panel h3 { margin: 0 0 10px; font-size: 15px; }
+.desc { margin: 0; color: var(--muted); max-width: 48em; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.meta span { background: var(--chip); padding: 3px 9px; border-radius: 3px; font-size: 13px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.card { background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: 16px; text-decoration: none; color: inherit; display: grid; gap: 6px; }
+.card:hover { border-color: var(--ink); }
+.card .t { font-weight: 700; }
+.card .big { font: 500 26px/1.2 var(--f-mono); font-variant-numeric: tabular-nums; }
+.card .sub { font-size: 13px; color: var(--muted); }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; border-bottom-color: var(--ink); }
+td.n, th.n { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+td small { color: var(--muted); margin-left: 6px; }
+tr.sel td { background: var(--chip); }
+tr.bench td:first-child { font-weight: 700; }
+tbody tr[tabindex] { cursor: pointer; }
+.up { color: var(--up); } .down { color: var(--down); }
+.chart { position: relative; height: 320px; }
+.pick { font-weight: 500; color: var(--accent); margin-left: 4px; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+/* 買賣、多空用藍／紫，不用紅綠（紅綠只代表賺賠） */
+.side-buy { color: var(--accent); font-weight: 700; } .side-sell { color: var(--short); font-weight: 700; }
+.tag { display: inline-block; padding: 0 7px; border-radius: 3px; font-size: 12px; font-weight: 700; color: var(--paper); }
+.tag.long { background: var(--accent); } .tag.short { background: var(--short); }
+.tbl.scroll { max-height: 420px; overflow-y: auto; }
+.tbl.scroll thead th { position: sticky; top: 0; background: var(--paper); z-index: 2; }
+footer { color: var(--muted); font-size: 13px; padding-block: 0 40px; }
+@media (max-width: 760px) {
+  .grid2 { grid-template-columns: minmax(0, 1fr); } .chart { height: 260px; } .panel { padding: 14px; }
+  .tbl td:first-child, .tbl th:first-child { position: sticky; left: 0; background: var(--paper); z-index: 1; }
+  .tbl tr.sel td:first-child { background: var(--chip); }
+  .tbl.scroll thead th:first-child { z-index: 3; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <h1>台股模擬盤即時看板</h1>
+      <p>假錢・照真實行情自動記帳・不是投資建議</p>
+    </div>
+    <nav id="nav" aria-label="帳本"></nav>
+  </div>
+</header>
+<div class="wrap">
+  <div class="fresh" id="fresh"><span><span class="dot"></span>讀取中…</span></div>
+  <div id="banner"></div>
+  <main id="main"><div class="panel">讀取資料中…</div></main>
+  <footer>
+    全部都是假錢模擬，不是投資建議。資料：臺灣證券交易所、櫃買中心、公開資訊觀測站、Yahoo、加密貨幣交易所公開行情。
+    <a href="about.html">這是什麼？</a>・<a href="https://github.com/E5alR9/tw-paper-trading">原始碼</a>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD" crossorigin="anonymous"></script>
+<script>
+// 網址加 ?local 時讀本機測試資料（data.local.json 不會上傳）
+const LOCAL = new URLSearchParams(location.search).has("local");
+// 先用 GitHub API（約 1 分鐘就拿得到新資料，每個人每小時 60 次）；被限流就改讀 raw（會晚約 5 分鐘），30 分鐘後再試 API
+const API_URL = "https://api.github.com/repos/E5alR9/tw-paper-trading/contents/data.json?ref=site-data";
+const RAW_URL = "https://raw.githubusercontent.com/E5alR9/tw-paper-trading/site-data/data.json";
+const POLL_MS = 75000;
+let useApi = true;
+const TABS = [
+  ["overview", "總覽"], ["daily", "一般帳本"], ["rank", "排名選股"], ["news", "新聞版"],
+  ["live", "盤中"], ["wide", "盤中多盯"], ["crypto", "加密貨幣"],
+];
+const BENCH = { daily: "BuyHold_0050", rank: "BuyHold_0050", news: "BuyHold_0050", live: "Hold", wide: "Hold", crypto: "Hold" };
+let DATA = null, chart = null, selected = {};
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const pct = (x, d = 2) => x == null ? "—" : `<span class="${x > 0 ? "up" : x < 0 ? "down" : ""}">${x > 0 ? "+" : ""}${(x * 100).toFixed(d)}%</span>`;
+const money = (x) => x == null ? "—" : Number(x).toLocaleString("zh-TW", { maximumFractionDigits: 0 });
+const num = (x, d = 2) => x == null ? "—" : Number(x).toLocaleString("zh-TW", { maximumFractionDigits: d });
+const tpeTime = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(5, 16).replace("T", " ");
+
+async function fetchData() {
+  if (LOCAL) return (await fetch("data.local.json", { cache: "no-store" })).json();
+  if (useApi) {
+    try {
+      const r = await fetch(API_URL, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-cache" });
+      if (r.ok) return await r.json();
+      if (r.status === 403 || r.status === 429) { useApi = false; setTimeout(() => { useApi = true; }, 30 * 60e3); }
+    } catch (e) { /* 改讀 raw */ }
+  }
+  const r = await fetch(`${RAW_URL}?t=${Math.floor(Date.now() / 300000)}`);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+let loading = false;
+async function load() {
+  if (loading) return;
+  loading = true;
+  try {
+    const d = await fetchData();
+    if (!DATA || d.generated_ts >= DATA.generated_ts) { DATA = d; render(); }  // raw 可能比 API 舊，舊的不蓋新的
+    else freshness();
+  } catch (e) {
+    $("#fresh").innerHTML = `<span><span class="dot stale"></span>讀不到資料（${esc(e.message)}），等一下會自動再試</span>`;
+  } finally { loading = false; }
+}
+
+function freshness() {
+  const age = Math.round((Date.now() / 1000 - DATA.generated_ts) / 60);
+  const stale = age > 20;
+  $("#fresh").innerHTML =
+    `<span><span class="dot${stale ? " stale" : ""}"></span>資料時間 ${esc(DATA.generated)}（台北，${age < 1 ? "剛剛" : age + " 分鐘前"}）</span>` +
+    `<span>台股盤中每分鐘更新、其他時間每 5 分鐘；這頁開著會自己更新</span>`;
+  $("#banner").innerHTML = stale
+    ? `<div class="banner">資料已經 ${age} 分鐘沒有更新：負責上傳的電腦可能沒開，恢復後會自動補上。</div>` : "";
+}
+
+function render() {
+  const route = (location.hash.slice(1) || "overview");
+  const tab = TABS.some(([k]) => k === route) ? route : "overview";
+  $("#nav").innerHTML = TABS.filter(([k]) => k === "overview" || DATA.books[k])
+    .map(([k, t]) => `<a href="#${k}"${k === tab ? ' aria-current="page"' : ""}>${t}</a>`).join("") +
+    `<a href="about.html">介紹</a>`;
+  freshness();
+  if (chart) { chart.destroy(); chart = null; }
+  $("#main").innerHTML = tab === "overview" ? overview() : bookPage(tab);
+  if (tab !== "overview") { drawChart(tab); bindRows(tab); }
+}
+
+// ---------------------------------------------------------------- 總覽
+function overview() {
+  const cards = TABS.slice(1).filter(([k]) => DATA.books[k]).map(([k, t]) => {
+    const b = DATA.books[k], rows = b.accounts || [];
+    if (!rows.length) return `<a class="card" href="#${k}"><span class="t">${t}</span><span class="sub">還沒有帳戶</span></a>`;
+    const best = rows.reduce((a, c) => (c.return ?? -9) > (a.return ?? -9) ? c : a, rows[0]);
+    const bench = rows.find((r) => r.name === BENCH[k]);
+    const when = b.last ? `記到 ${b.last}` : b.session ? `${b.session} ${b.last_poll || ""}` : b.day ? `今天 ${b.day}` : "";
+    return `<a class="card" href="#${k}"><span class="t">${t}</span>
+      <span class="sub">最好：${esc(best.label)}</span><span class="big">${pct(best.return)}</span>
+      <span class="sub">${bench ? `對照 ${esc(bench.label)} ${pct(bench.return)}` : ""}</span>
+      <span class="sub">${Number(rows.length)} 個帳戶・${esc(when)}</span></a>`;
+  }).join("");
+  return `<section class="panel"><h2>在測什麼</h2>
+    <p class="desc">用假錢、照真實行情，自動幫好幾套投資方法記帳，看哪一套真的贏得過「買 0050 抱著不動」。每個方法一個帳戶，從頭到尾不碰真錢。
+    台股從 2026-10-30 開始，加密貨幣從 2026-11-20 開始，時間還短，看看就好。</p>
+    <div class="meta">${DATA.runner ? `<span>現在由${esc(DATA.runner)}在跑</span>` : ""}<span>報酬都從帳本開始那天算</span><span>紅色是賺、綠色是賠</span></div></section>
+    <div class="cards">${cards}</div>${latestTrades()}`;
+}
+
+function sideText(side) {
+  return { buy: "買進", sell: "賣出", short: "放空", cover: "回補" }[side] || side;
+}
+function sideCls(side) { return side === "buy" || side === "cover" ? "side-buy" : "side-sell"; }
+
+// 盤中和加密貨幣最新的成交，不分帳本排在一起
+function latestTrades() {
+  const all = [];
+  for (const [k, t] of TABS) {
+    const b = DATA.books[k];
+    if (!b || !(k === "live" || k === "wide" || k === "crypto")) continue;
+    for (const x of b.trades || []) all.push({ ...x, book: t, key: k, when: k === "crypto" ? x.time : `${b.session} ${x.time}` });
+  }
+  all.sort((a, c) => (a.when < c.when ? 1 : a.when > c.when ? -1 : 0));
+  if (!all.length) return "";
+  return `<section class="panel"><h3>最新成交（盤中、盤中多盯、加密貨幣）</h3><div class="tbl"><table><thead><tr>
+    <th class="n">時間</th><th>帳本</th><th>帳戶</th><th>標的</th><th>動作</th><th class="n">價格</th><th class="n">損益</th><th>原因</th></tr></thead><tbody>${
+    all.slice(0, 20).map((x) => `<tr><td class="n">${esc(x.when)}</td><td><a href="#${x.key}">${esc(x.book)}</a></td><td>${esc(DATA_LABEL(x.account))}</td>
+      <td>${esc(x.symbol)} ${esc(x.name || "")}</td><td class="${sideCls(x.side)}">${esc(sideText(x.side))}</td>
+      <td class="n">${num(x.price, x.key === "crypto" ? 4 : 2)}</td><td class="n">${x.pnl != null ? `<span class="${x.pnl > 0 ? "up" : x.pnl < 0 ? "down" : ""}">${num(x.pnl, x.key === "crypto" ? 2 : 0)}</span>` : "—"}</td>
+      <td>${esc(x.reason || "")}</td></tr>`).join("")}</tbody></table></div></section>`;
+}
+
+// ---------------------------------------------------------------- 單本帳本
+function bookPage(k) {
+  const b = DATA.books[k];
+  const intraday = k === "live" || k === "wide", crypto = k === "crypto";
+  const rows = [...(b.accounts || [])].sort((a, c) => (c.return ?? -9) - (a.return ?? -9));
+  if (!selected[k]) selected[k] = rows.find((r) => r.name !== BENCH[k])?.name;
+  const meta = [];
+  if (b.start) meta.push(`開始 ${b.start}`, `記到 ${b.last}`, `每個帳戶 ${money(b.capital)} 元`);
+  if (intraday) meta.push(`交易日 ${b.session}`, `最後報價 ${b.last_poll || "—"}`, `每個帳戶 ${money(b.capital)} 元`);
+  if (crypto) meta.push(`記到 ${b.last_ts ? tpeTime(b.last_ts) : "—"}（台北）`, `每個帳戶 ${money(b.capital)} USDT（跟美元 1:1 的穩定幣）`);
+
+  let head, body;
+  if (intraday || crypto) {
+    head = `<th>帳戶</th><th class="n">資產</th><th class="n">累計</th><th class="n">今天</th><th class="n">持有</th><th class="n">今天成交</th><th class="n">總成交</th>`;
+    body = rows.map((r) => `<tr tabindex="0" data-name="${esc(r.name)}" class="${r.name === selected[k] ? "sel" : ""}${r.name === BENCH[k] ? " bench" : ""}">
+      <td title="${esc(r.name)}">${esc(r.label)}</td><td class="n">${num(r.value, crypto ? 2 : 0)}</td>
+      <td class="n">${pct(r.return)}</td><td class="n">${pct(r.today)}</td>
+      <td class="n">${esc(r.positions ?? "—")}${r.shorts ? `（空 ${esc(r.shorts)}）` : ""}</td><td class="n">${esc(r.trades_today ?? "—")}</td><td class="n">${esc(r.trades ?? "—")}</td></tr>`).join("");
+  } else {
+    head = `<th>帳戶</th><th class="n">資產</th><th class="n">報酬</th><th class="n">比 0050</th><th class="n">最大回落</th><th class="n">持股</th><th class="n">成交</th>`;
+    body = rows.map((r) => `<tr tabindex="0" data-name="${esc(r.name)}" class="${r.name === selected[k] ? "sel" : ""}${r.name === BENCH[k] ? " bench" : ""}">
+      <td title="${esc(r.name)}">${esc(r.label)}</td><td class="n">${money(r.equity)}</td>
+      <td class="n">${pct(r.return)}</td><td class="n">${pct(r.vs)}</td><td class="n">${pct(r.mdd)}</td>
+      <td class="n">${esc(r.holdings ?? "—")}</td><td class="n">${esc(r.trades ?? "—")}</td></tr>`).join("");
+  }
+
+  let extra = "";
+  if (b.rebalance) {
+    extra += `<section class="panel"><h3>最近一次換股（${esc(b.rebalance.date)}，主策略前 15 大權重）</h3><div class="tbl"><table>
+      <thead><tr><th>股票</th><th class="n">權重</th></tr></thead><tbody>${b.rebalance.top.map((t) =>
+      `<tr><td>${esc(t.symbol)} ${esc(t.name)}</td><td class="n">${(Number(t.weight) * 100).toFixed(1)}%</td></tr>`).join("")}</tbody></table></div></section>`;
+  }
+  if (b.exits && b.exits.length) {
+    extra += `<section class="panel"><h3>因利空賣出</h3><div class="tbl"><table><thead><tr><th>日期</th><th>股票</th></tr></thead><tbody>${
+      b.exits.map((e) => `<tr><td>${esc(e.date)}</td><td>${esc(e.symbol)} ${esc(e.name || "")}</td></tr>`).join("")}</tbody></table></div></section>`;
+  }
+  if (b.quotes && b.quotes.length) {
+    const chg = (q) => q.prev_close ? q.price / q.prev_close - 1 : null;
+    const qs = [...b.quotes].sort((a, c) => (chg(c) ?? -9) - (chg(a) ?? -9));
+    const held = new Set(Object.values(b.positions || {}).flatMap((ps) => ps.map((p) => p.symbol)));
+    extra += `<section class="panel"><h3>即時報價${b.session ? `（${esc(b.session)}）` : crypto ? "（「漲跌」比昨天台北 08:00）" : ""}・依漲跌排序・★ 有帳戶持有</h3>
+      <div class="tbl scroll"><table><thead><tr><th>${crypto ? "幣" : "股票"}</th><th class="n">價格</th><th class="n">漲跌</th>${crypto ? "" : `<th class="n">開盤</th><th class="n">最高</th><th class="n">最低</th><th class="n">時間</th>`}</tr></thead><tbody>${
+      qs.map((q) => `<tr><td>${held.has(q.symbol) ? "★ " : ""}${esc(q.symbol)} ${esc(q.name || "")}</td><td class="n">${num(q.price, crypto ? 6 : 2)}</td><td class="n">${pct(chg(q))}</td>${crypto ? "" :
+        `<td class="n">${num(q.open)}</td><td class="n">${num(q.high)}</td><td class="n">${num(q.low)}</td><td class="n">${esc(q.time || "")}</td>`}</tr>`).join("")}</tbody></table></div></section>`;
+  }
+
+  const trades = (b.trades || []).map((t) => {
+    const when = t.date || t.time || "", side = sideText(t.side), sc = sideCls(t.side);
+    return `<tr><td class="n">${esc(when)}</td><td>${esc((DATA_LABEL(t.account)))}</td><td>${esc(t.symbol)} ${esc(t.name || "")}</td>
+      <td class="${sc}">${esc(side)}</td><td class="n">${t.shares != null ? money(t.shares) : t.qty != null ? num(t.qty, 4) : "—"}</td>
+      <td class="n">${num(t.price, crypto ? 4 : 2)}</td>${intraday || crypto ? `<td class="n">${t.pnl != null ? `<span class="${t.pnl > 0 ? "up" : t.pnl < 0 ? "down" : ""}">${num(t.pnl, crypto ? 2 : 0)}</span>` : "—"}</td><td>${esc(t.reason || "")}</td>` : ""}</tr>`;
+  }).join("");
+  const tradeHead = `<th class="n">時間</th><th>帳戶</th><th>標的</th><th>買賣</th><th class="n">數量</th><th class="n">價格</th>${intraday || crypto ? `<th class="n">損益</th><th>原因</th>` : ""}`;
+
+  return `<section class="panel"><h2>${esc(b.title)}</h2><p class="desc">${esc(b.desc)}</p>
+      <div class="meta">${meta.map((m) => `<span>${esc(m)}</span>`).join("")}</div></section>
+    <section class="panel"><h3>帳戶排行<span class="pick" id="pick">・看的是：${esc(DATA_LABEL(selected[k]))}</span></h3><div class="tbl"><table><thead><tr>${head}</tr></thead><tbody id="rows">${body}</tbody></table></div>
+      <p class="hint">點一列，下面的曲線和持倉就會換成那個帳戶<a href="#" id="jump" style="margin-left:8px">看曲線和持倉 ↓</a></p></section>
+    <section class="panel"><h3 id="chart-title"></h3><div class="chart"><canvas id="cv" aria-label="資產曲線" role="img"></canvas></div>
+      <p class="hint">${intraday ? "今天開盤以來的漲跌" : "從帳本開始那天算的報酬"}。粗線是選到的帳戶，虛線是對照組，灰線是其他帳戶。</p></section>
+    <section class="panel" id="pos">${positionsPanel(k)}</section>
+    ${extra}
+    <section class="panel"><h3>${intraday || crypto ? "今天／最近的成交" : "最近的成交"}</h3>${trades ? `<div class="tbl"><table><thead><tr>${tradeHead}</tr></thead><tbody>${trades}</tbody></table></div>` : `<p class="desc">${intraday ? "今天還沒有成交。" : "還沒有成交。"}</p>`}</section>`;
+}
+
+// 選到的帳戶現在的持倉（多單／空單、成本、現價、未實現損益）和明天開盤要成交的單
+function positionsPanel(k) {
+  const b = DATA.books[k], crypto = k === "crypto", name = selected[k];
+  const ps = (b.positions || {})[name] || [], orders = (b.orders || {})[name] || [];
+  const longs = ps.filter((p) => p.side !== "short").length, shorts = ps.length - longs;
+  const total = ps.reduce((a, p) => a + (p.pnl || 0), 0);
+  let html = `<h3>現在的持倉：${esc(DATA_LABEL(name))}（多單 ${longs}${shorts ? `、空單 ${shorts}` : ""}，未實現損益 <span class="${total > 0 ? "up" : total < 0 ? "down" : ""}">${num(total, crypto ? 2 : 0)}</span>）</h3>`;
+  if (orders.length) {
+    html += `<p class="desc">下一個交易日開盤：${orders.map((o) => `<span class="${sideCls(o.side)}">${esc(sideText(o.side))}</span> ${esc(o.symbol)} ${esc(o.name || "")}`).join("、")}</p>`;
+  }
+  if (!ps.length) return html + `<p class="desc">現在沒有持倉（全部是現金）。</p>`;
+  return html + `<div class="tbl scroll"><table><thead><tr><th>${crypto ? "幣" : "股票"}</th><th>方向</th><th class="n">數量</th><th class="n">成本價</th><th class="n">現價</th><th class="n">市值</th><th class="n">損益</th><th class="n">損益 %</th></tr></thead><tbody>${
+    ps.map((p) => `<tr><td>${esc(p.symbol)} ${esc(p.name || "")}</td><td><span class="tag ${p.side === "short" ? "short" : "long"}">${p.side === "short" ? "空" : "多"}</span></td>
+      <td class="n">${crypto ? num(p.shares, 4) : money(p.shares)}</td><td class="n">${num(p.entry, crypto ? 6 : 2)}</td><td class="n">${num(p.price, crypto ? 6 : 2)}</td>
+      <td class="n">${num(p.value, crypto ? 2 : 0)}</td><td class="n">${p.pnl != null ? `<span class="${p.pnl > 0 ? "up" : p.pnl < 0 ? "down" : ""}">${num(p.pnl, crypto ? 2 : 0)}</span>` : "—"}</td>
+      <td class="n">${pct(p.pnl_pct)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function DATA_LABEL(name) {
+  for (const b of Object.values(DATA.books)) { const r = b.accounts.find((a) => a.name === name); if (r) return r.label; }
+  return name;
+}
+
+function bindRows(k) {
+  const j = $("#jump");
+  if (j) j.addEventListener("click", (e) => { e.preventDefault(); $("#chart-title").scrollIntoView({ block: "start" }); });
+  document.querySelectorAll("#rows tr[data-name]").forEach((tr) => {
+    const pick = () => { selected[k] = tr.dataset.name; document.querySelectorAll("#rows tr").forEach((x) => x.classList.toggle("sel", x === tr)); drawChart(k); $("#pos").innerHTML = positionsPanel(k);
+      $("#pick").textContent = `・看的是：${DATA_LABEL(selected[k])}`;
+      if (window.innerWidth < 760) $("#chart-title").scrollIntoView({ block: "start" }); };
+    tr.addEventListener("click", pick);
+    tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+  });
+}
+
+function drawChart(k) {
+  const b = DATA.books[k], intraday = k === "live" || k === "wide", crypto = k === "crypto";
+  if (chart) { chart.destroy(); chart = null; }
+  const names = Object.keys(b.curves), sel = selected[k], bench = BENCH[k];
+  $("#chart-title").textContent = `資產曲線：${DATA_LABEL(sel)}`;
+  const toX = (x) => crypto ? tpeTime(x) : x;
+  const base = (pts) => intraday ? (pts.length ? pts[0][1] : 1) : b.capital;
+  const order = [...names.filter((n) => n !== sel && n !== bench), bench, sel].filter((n) => b.curves[n]);
+  // 各帳戶開始時間可能不同：先排好所有時間點，曲線才不會亂序
+  const xs = [...new Set(names.flatMap((n) => b.curves[n].map(([x]) => x)))].sort((p, q) => p < q ? -1 : p > q ? 1 : 0);
+  const labels = xs.map(toX);
+  const datasets = order.map((n) => {
+    const pts = b.curves[n], b0 = base(pts) || 1;
+    const isSel = n === sel, isBench = n === bench;
+    return {
+      label: DATA_LABEL(n), data: pts.map(([x, v]) => ({ x: toX(x), y: +((v / b0 - 1) * 100).toFixed(3) })),
+      borderColor: isSel ? css("--accent") : isBench ? css("--ink") : css("--line"),
+      borderWidth: isSel ? 2.5 : isBench ? 1.8 : 1, borderDash: isBench ? [5, 4] : [],
+      pointRadius: 0, tension: 0, order: isSel ? 0 : isBench ? 1 : 2,
+    };
+  });
+  const tick = css("--muted"), grid = css("--rule");
+  chart = new Chart($("#cv"), {
+    type: "line", data: { labels, datasets },
+    options: {
+      animation: false, maintainAspectRatio: false, parsing: true,
+      interaction: { mode: "nearest", axis: "x", intersect: false },
+      plugins: { legend: { display: false },
+        tooltip: { filter: (it) => it.dataset.order < 2, callbacks: { label: (it) => `${it.dataset.label}：${it.parsed.y > 0 ? "+" : ""}${it.parsed.y.toFixed(2)}%` } } },
+      scales: {
+        x: { type: "category", ticks: { color: tick, maxTicksLimit: 8, autoSkip: true, maxRotation: 0 }, grid: { color: grid } },
+        y: { ticks: { color: tick, callback: (v) => `${+Number(v).toFixed(2)}%` }, grid: { color: grid } },
+      },
+    },
+  });
+}
+
+window.addEventListener("hashchange", () => DATA && render());
+load();
+setInterval(() => { if (document.visibilityState === "visible") load(); }, POLL_MS);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load(); });
+</script>
+</body>
+</html>
