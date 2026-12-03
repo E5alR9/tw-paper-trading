@@ -1,1 +1,1 @@
-{"last_run": "2026-12-02 03:21:42", "ok": false, "message": "這次先不處理，下次會自動再試：證交所資料抓不到：https://mopsov.twse.com.tw/nas/t21/sii/t21sc03_114_12_0.html None 失敗：HTTPSConnectionPool(host='mopsov.twse.com.tw', port=443): Read timed out. (read timeout=40)"}
+{"last_run": "2026-12-03 12:08:35", "ok": true, "message": "一般帳本：處理了 2026-12-02 ~ 2026-12-03，共 2 個交易日 ／ 排名選股：沒有新的交易日（處理到 2026-12-03） ／ 新聞版：還沒建立（python paper_trade.py init-news）"}

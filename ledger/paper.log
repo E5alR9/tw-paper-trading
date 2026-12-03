@@ -14,3 +14,7 @@
 [2026-12-02 03:11:33] 這次先不處理：證交所資料抓不到：https://mopsov.twse.com.tw/nas/t21/sii/t21sc03_114_10_1.html None 失敗：HTTPSConnectionPool(host='mopsov.twse.com.tw', port=443): Max retries exceeded with url: /nas/t21/sii/t21sc03_114_10_1.html (Caused by SSLError(SSLError(1, '[SSL: SSLV3_ALERT_HANDSHAKE_FAILURE] ssl/tls alert handshake failure (_ssl.c:1011)')))
 [2026-12-02 03:17:09] 這次先不處理：證交所資料抓不到：https://mopsov.twse.com.tw/nas/t21/sii/t21sc03_114_12_1.html None 失敗：HTTPSConnectionPool(host='mopsov.twse.com.tw', port=443): Max retries exceeded with url: /nas/t21/sii/t21sc03_114_12_1.html (Caused by NewConnectionError("HTTPSConnection(host='mopsov.twse.com.tw', port=443): Failed to establish a new connection: [Errno 111] Connection refused"))
 [2026-12-02 03:21:42] 這次先不處理：證交所資料抓不到：https://mopsov.twse.com.tw/nas/t21/sii/t21sc03_114_12_0.html None 失敗：HTTPSConnectionPool(host='mopsov.twse.com.tw', port=443): Read timed out. (read timeout=40)
+[2026-12-03 12:08:33] 排名選股模擬盤建立完成：7 個帳戶，起始日 2026-12-03，下個月第一個交易日開盤第一次換股
+[2026-12-03 12:08:35] 處理 2026-12-02：成交 28 筆
+[2026-12-03 12:08:35] 處理 2026-12-03：成交 7 筆
+[2026-12-03 12:08:35] 排名選股：沒有新的交易日（處理到 2026-12-03）
