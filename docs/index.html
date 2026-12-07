@@ -20,15 +20,6 @@ header.top { position: relative; background: var(--veil); border-bottom: 1px sol
 .brand { display: grid; gap: 4px; padding-block: 22px 6px; }
 .brand h1 { margin: 0; font: 200 clamp(22px, 5.4vw, 40px)/1.2 var(--f-display); letter-spacing: .16em; }
 .brand p { margin: 0; color: var(--muted); font-size: 12px; letter-spacing: .1em; }
-/* 寬螢幕：標題直排成一條字脊 */
-@media (min-width: 1000px) {
-  .wrap { padding-left: 110px; }
-  .brand h1 { position: absolute; left: 76px; top: 26px; transform-origin: 0 0; transform: rotate(90deg); white-space: nowrap; font-size: 40px; letter-spacing: .3em; z-index: 3; }
-  header.top { min-height: 0; }
-  .brand { padding-block: 22px 6px; }
-  .brand h1 { padding-top: 0; }
-  main, .fresh, footer, .specimen { position: relative; }
-}
 nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 nav::after { content: ""; flex: none; width: 24px; }
