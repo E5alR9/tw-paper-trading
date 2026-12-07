@@ -53,7 +53,7 @@ td small { color: var(--muted); margin-left: 6px; }
 tr.sel td { background: var(--chip); }
 tr.bench td:first-child { font-weight: 700; }
 tbody tr[tabindex] { cursor: pointer; }
-tbody tr[tabindex]:hover td { background: rgba(37, 42, 50, .05); }
+@media (hover: hover) and (pointer: fine) { tbody tr[tabindex]:hover td { background: rgba(37, 42, 50, .05); } }  /* 手機點過會卡住 hover，只給滑鼠用 */
 .up { color: var(--up); } .down { color: var(--down); }
 .chart { position: relative; height: 320px; }
 .pick { font-weight: 500; margin-left: 4px; }
@@ -68,8 +68,10 @@ tbody tr[tabindex]:hover td { background: rgba(37, 42, 50, .05); }
 footer { color: var(--ink); font-size: 13px; padding: 16px 20px 24px; margin-block: 8px 40px; background: var(--veil); }
 @media (max-width: 760px) {
   .grid2 { grid-template-columns: minmax(0, 1fr); } .chart { height: 260px; } .panel { padding: 14px; }
+  /* 手機：底板改不透明，固定的第一欄才會跟其他格子同色，捲過去的數字也不會透出來 */
+  .panel { background: var(--solid); }
   .tbl td:first-child, .tbl th:first-child { position: sticky; left: 0; background: var(--solid); z-index: 1; }
-  .tbl tr.sel td:first-child { background: #cfd3d8; }
+  .tbl tr.sel td, .tbl tr.sel td:first-child { background: #cccfd3; }
   .tbl.scroll thead th:first-child { z-index: 3; }
 }
 nav a, .card, tbody tr td, .chip, .step { transition: color .25s, border-color .25s, background-color .25s; }
