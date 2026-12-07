@@ -1,4 +1,4 @@
-// Snow country：用 .:-=+*#%@ 畫一層固定在背景的半色調字元；上方濃密、下方稀疏，像雪慢慢往下飄。
+// Snow country：用 .:-=+*#%@ 畫一層固定在背景的半色調字元；上方濃密、下方稀疏，像跑馬燈一樣逐格換字。
 (function () {
   var RAMP = " .:-=+*#%@", cv = document.getElementById("ascii");
   var root = document.documentElement, btn = document.getElementById("ascii-toggle");
@@ -15,38 +15,41 @@
     g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     cw = w < 600 ? 8 : 10; ch = cw * 1.5; g.font = cw * 1.4 + "px 'IBM Plex Mono', ui-monospace, monospace"; g.textBaseline = "top";
   }
-  // sec：經過的秒數。字元整片每秒往下飄 ~8px，另有少數格子緩慢閃爍換字。
-  function draw(sec) {
+  // 跑馬燈：每個字元固定在格子上不移動，只會換字。每一步整片圖樣往下遞一格，
+  // 像 LED 跑馬燈；另有少數格子隨機換字。
+  var STEP_MS = 250;
+  function draw(step) {
     if (!g || root.dataset.ascii === "off") return;
     g.clearRect(0, 0, w, h);
-    var fall = sec * 8 / ch, shift = Math.floor(fall), frac = (fall - shift) * ch, tick = Math.floor(sec * 2);
-    for (var r = -1, rows = Math.ceil(h / ch); r < rows; r++) {
-      var y = r * ch + frac, t = Math.max(0, y / h);       // 0 上 → 1 下（依螢幕位置決定濃淡）
+    for (var r = 0, rows = Math.ceil(h / ch); r < rows; r++) {
+      var y = r * ch, t = y / h;                            // 0 上 → 1 下（依格子位置決定濃淡）
       var heavy = 1 - t, p = Math.min(1, 0.15 + 1.6 * heavy);
       g.fillStyle = "rgba(255,255,255," + (0.62 - t * 0.38) + ")";
-      var fr = r - shift;                                   // 字元跟著往下飄
+      var fr = r - step;                                    // 圖樣往下遞，格子本身不動
       for (var c = 0, cols = Math.ceil(w / cw); c < cols; c++) {
         var a = hash(c, fr); if (a > p) continue;
         var b = hash(c + 9973, fr + 7919);
-        if (hash(c + tick * 31, fr - tick * 17) < 0.04) b = hash(c, fr + tick);   // 閃爍
+        if (hash(c + step * 31, r - step * 17) < 0.05) b = hash(c, r + step);   // 隨機換字
         var i = Math.min(9, Math.max(1, Math.round(heavy * 9 * (0.55 + b * 0.7))));
         g.fillText(RAMP[i], c * cw, y);
       }
     }
   }
-  var raf = 0, last = 0, t0 = performance.now();
+  var raf = 0, lastStep = -1, t0 = performance.now();
+  function cur() { return Math.floor((performance.now() - t0) / STEP_MS); }
   function loop() {
     cancelAnimationFrame(raf);
     if (still.matches) { draw(0); return; }
-    raf = requestAnimationFrame(function step(now) {
+    lastStep = -1;
+    raf = requestAnimationFrame(function tick() {
       if (root.dataset.ascii === "off") return;
-      if (now - last > 66) { last = now; draw((now - t0) / 1000); }   // 約 15 fps 就夠，省電
-      raf = requestAnimationFrame(step);
+      var st = cur(); if (st !== lastStep) { lastStep = st; draw(st); }   // 只在換步時重畫，省電
+      raf = requestAnimationFrame(tick);
     });
   }
   document.addEventListener("visibilitychange", function () { if (document.hidden) cancelAnimationFrame(raf); else loop(); });
   if (still.addEventListener) still.addEventListener("change", loop);
-  var tm; addEventListener("resize", function () { clearTimeout(tm); tm = setTimeout(function () { size(); draw((performance.now() - t0) / 1000); }, 150); });
+  var tm; addEventListener("resize", function () { clearTimeout(tm); tm = setTimeout(function () { size(); draw(still.matches ? 0 : cur()); }, 150); });
 
   // 標題逐字淡入
   var h1 = document.querySelector("h1[data-reveal]");
