@@ -32,6 +32,12 @@ html[data-ascii="off"] #ascii { display: none; }
 .meta-foot div { display: flex; justify-content: space-between; gap: 12px; }
 .meta-foot div span:last-child { color: var(--ink); }
 .meta-foot .chip { padding: 3px 10px; }
+.pager { display: inline-flex; align-items: center; gap: 6px; }
+.step { font: 300 20px/1 var(--f-mono); color: var(--ink); background: transparent; border: 0; width: 32px; height: 32px; cursor: pointer; border-radius: 50%; }
+.step:hover { background: var(--chip); }
+.step:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.swipe-hint { font: 400 11px/1 var(--f-mono); color: var(--muted); letter-spacing: .06em; margin-left: 6px; }
+@media (hover: hover) and (pointer: fine) { .swipe-hint { display: none; } }
 /* 動畫：安靜、短；系統要求減少動態時全部關掉 */
 @keyframes snow-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes snow-letter { from { opacity: 0; filter: blur(4px); transform: translateY(-6px); } to { opacity: 1; filter: none; transform: none; } }
@@ -41,6 +47,9 @@ h1 .ch { display: inline-block; animation: snow-letter .7s cubic-bezier(.2,.7,.2
 .enter > *:nth-child(2) { animation-delay: 60ms; } .enter > *:nth-child(3) { animation-delay: 120ms; }
 .enter > *:nth-child(4) { animation-delay: 180ms; } .enter > *:nth-child(5) { animation-delay: 240ms; }
 .enter > *:nth-child(n+6) { animation-delay: 300ms; }
+@keyframes snow-in-r { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes snow-in-l { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.enter.from-right > * { animation-name: snow-in-r; } .enter.from-left > * { animation-name: snow-in-l; }
 .flash { animation: snow-in .4s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   h1 .ch, .enter > *, .flash, .dot { animation: none !important; }
