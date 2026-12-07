@@ -5,86 +5,87 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>台美股模擬盤即時看板</title>
 <meta name="description" content="用假錢照真實行情自動記帳的台股、美股、加密貨幣模擬盤，每 5 分鐘更新。不是投資建議。">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M1 12l4-5 3 3 6-8%22 fill=%22none%22 stroke=%22%23c0392b%22 stroke-width=%222%22/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M1 12l4-5 3 3 6-8%22 fill=%22none%22 stroke=%22%23252A32%22 stroke-width=%222%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@200;300;400;500;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="snow.css">
 <style>
-/* 版面：上方帳本分頁＋每本一頁（摘要→表格→曲線→成交）；台股慣例紅漲綠跌 */
-:root {
-  --bg: #f4f6f4; --paper: #ffffff; --ink: #1c2320; --muted: #5f6964; --rule: #dde2de; --chip: #ecf0ed;
-  --accent: #1f5f8b; --short: #6b4aa5; --up: #c0392b; --down: #1e8449; --line: #b9c2bd; --warn-bg: #fff4d6; --warn: #7a5a00;
-  --f-display: "Noto Serif TC", "PMingLiU", serif;
-  --f-body: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #111614; --paper: #1a201d; --ink: #e3e9e5; --muted: #9ba6a0; --rule: #2c3430; --chip: #222a26;
-    --accent: #72b6e2; --short: #b99cf0; --up: #ff6b5e; --down: #4cc47d; --line: #46514b; --warn-bg: #3a3014; --warn: #f2d27a; color-scheme: dark; }
-}
+/* Snow country：色票與背景在 snow.css；這裡只放版面與元件。台股慣例紅漲綠跌 */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.7 var(--f-body); }
-a { color: var(--accent); }
+body { margin: 0; color: var(--ink); font: 15px/1.7 var(--f-body); }
+a { color: var(--ink); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
-header.top { background: var(--paper); border-bottom: 1px solid var(--rule); padding-top: env(safe-area-inset-top); }
-.brand { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding-block: 16px 10px; }
-.brand h1 { margin: 0; font: 900 24px/1.2 var(--f-display); }
-.brand p { margin: 0; color: var(--muted); font-size: 13px; }
+header.top { position: relative; background: var(--veil); border-bottom: 1px solid var(--rule); padding-top: env(safe-area-inset-top); }
+.brand { display: grid; gap: 4px; padding-block: 22px 6px; }
+.brand h1 { margin: 0; font: 200 clamp(26px, 6vw, 40px)/1.2 var(--f-display); letter-spacing: .28em; }
+.brand p { margin: 0; color: var(--muted); font-size: 12px; letter-spacing: .1em; }
+/* 寬螢幕：標題直排成一條字脊 */
+@media (min-width: 1000px) {
+  .wrap { padding-left: 110px; }
+  .brand h1 { position: absolute; left: 78px; top: 26px; transform-origin: 0 0; transform: rotate(90deg); white-space: nowrap; font-size: 40px; letter-spacing: .3em; z-index: 3; }
+  header.top { min-height: 0; }
+  .brand { padding-block: 22px 6px; }
+  .brand h1 { padding-top: 0; }
+  main, .fresh, footer, .specimen { position: relative; }
+}
 nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 nav::after { content: ""; flex: none; width: 24px; }
-nav a { flex: none; padding: 12px 11px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; font-weight: 500; white-space: nowrap; }
-nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
-nav a:focus-visible, button:focus-visible, tr[tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.fresh { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding-block: 12px; font-size: 13px; color: var(--muted); }
+nav a { flex: none; padding: 12px 11px; color: var(--muted); text-decoration: none; border-bottom: 1px solid transparent; font-weight: 400; white-space: nowrap; letter-spacing: .06em; }
+nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
+nav a:focus-visible, button:focus-visible, a:focus-visible, tr[tabindex]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.fresh { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding-block: 10px; margin-top: 16px; font-size: 13px; color: var(--ink); background: var(--veil); padding-inline: 14px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--down); display: inline-block; margin-right: 6px; }
-.dot.stale { background: var(--warn); }
-.banner { background: var(--warn-bg); color: var(--warn); padding: 10px 14px; border-radius: 4px; margin-bottom: 14px; font-size: 14px; }
-main { padding-block: 8px 48px; display: grid; gap: 20px; }
-.panel { background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: 18px; min-width: 0; }
-.panel h2 { margin: 0 0 4px; font: 700 20px/1.4 var(--f-display); }
-.panel h3 { margin: 0 0 10px; font-size: 15px; }
+.dot.stale { background: var(--up); box-shadow: 0 0 0 2px var(--warn-bg); }
+.banner { background: var(--warn-bg); color: var(--warn); padding: 12px 16px; margin: 16px 0 0; font-size: 14px; border-left: 4px solid var(--up); }
+.banner::before { content: "! "; font-family: var(--f-mono); font-weight: 500; }
+main { padding-block: 16px 24px; display: grid; gap: 16px; }
+.panel { background: var(--veil); padding: 20px; min-width: 0; }
+.panel h2 { margin: 0 0 4px; font: 300 22px/1.4 var(--f-display); letter-spacing: .08em; }
+.panel h3 { margin: 0 0 10px; font: 500 14px/1.5 var(--f-body); letter-spacing: .06em; }
 .desc { margin: 0; color: var(--muted); max-width: 48em; }
 .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.meta span { background: var(--chip); padding: 3px 9px; border-radius: 3px; font-size: 13px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
-.card { background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: 16px; text-decoration: none; color: inherit; display: grid; gap: 6px; }
-.card:hover { border-color: var(--ink); }
-.card .t { font-weight: 700; }
-.card .big { font: 500 26px/1.2 var(--f-mono); font-variant-numeric: tabular-nums; }
+.meta span { border: 1px solid var(--rule); padding: 2px 9px; font: 400 12px/1.6 var(--f-body); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+.card { background: var(--veil); padding: 16px; text-decoration: none; color: inherit; display: grid; gap: 6px; border-top: 1px solid var(--ink); }
+.card:hover { background: rgba(232, 234, 237, .96); }
+.card .t { font-weight: 500; letter-spacing: .06em; }
+.card .big { font: 300 28px/1.2 var(--f-mono); font-variant-numeric: tabular-nums; }
 .card .sub { font-size: 13px; color: var(--muted); }
 .tbl { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
-th { font-size: 12px; color: var(--muted); font-weight: 700; border-bottom-color: var(--ink); }
+th { font-size: 11px; color: var(--muted); font-weight: 500; letter-spacing: .1em; border-bottom-color: var(--ink); }
 td.n, th.n { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
 td small { color: var(--muted); margin-left: 6px; }
 tr.sel td { background: var(--chip); }
 tr.bench td:first-child { font-weight: 700; }
 tbody tr[tabindex] { cursor: pointer; }
+tbody tr[tabindex]:hover td { background: rgba(37, 42, 50, .05); }
 .up { color: var(--up); } .down { color: var(--down); }
 .chart { position: relative; height: 320px; }
-.pick { font-weight: 500; color: var(--accent); margin-left: 4px; }
+.pick { font-weight: 500; margin-left: 4px; }
 .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
-/* 買賣、多空用藍／紫，不用紅綠（紅綠只代表賺賠） */
+/* 買賣、多空用鋼藍／灰紫，不用紅綠（紅綠只代表賺賠） */
 .side-buy { color: var(--accent); font-weight: 700; } .side-sell { color: var(--short); font-weight: 700; }
-.tag { display: inline-block; padding: 0 7px; border-radius: 3px; font-size: 12px; font-weight: 700; color: var(--paper); }
-.tag.long { background: var(--accent); } .tag.short { background: var(--short); }
+.tag { display: inline-block; padding: 0 7px; font-size: 12px; font-weight: 500; color: var(--s0); }
+.tag.long { background: var(--s100); } .tag.short { background: var(--s75); }
 .tbl.scroll { max-height: 420px; overflow-y: auto; }
-.tbl.scroll thead th { position: sticky; top: 0; background: var(--paper); z-index: 2; }
-footer { color: var(--muted); font-size: 13px; padding-block: 0 40px; }
+.tbl.scroll thead th { position: sticky; top: 0; background: var(--solid); z-index: 2; }
+footer { color: var(--ink); font-size: 13px; padding: 16px 20px 24px; margin-block: 8px 40px; background: var(--veil); }
 @media (max-width: 760px) {
   .grid2 { grid-template-columns: minmax(0, 1fr); } .chart { height: 260px; } .panel { padding: 14px; }
-  .tbl td:first-child, .tbl th:first-child { position: sticky; left: 0; background: var(--paper); z-index: 1; }
-  .tbl tr.sel td:first-child { background: var(--chip); }
+  .tbl td:first-child, .tbl th:first-child { position: sticky; left: 0; background: var(--solid); z-index: 1; }
+  .tbl tr.sel td:first-child { background: #cfd3d8; }
   .tbl.scroll thead th:first-child { z-index: 3; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
+<canvas id="ascii" aria-hidden="true"></canvas>
 <header class="top">
   <div class="wrap">
     <div class="brand">
@@ -93,6 +94,11 @@ footer { color: var(--muted); font-size: 13px; padding-block: 0 40px; }
     </div>
     <nav id="nav" aria-label="帳本"></nav>
   </div>
+  <div class="wrap"><div class="specimen" aria-hidden="false">
+    <span class="stops"><span><i style="background:#D6DADF"></i>#D6DADF 0%</span><span><i style="background:#C7CDD4"></i>#C7CDD4 25%</span><span><i style="background:#9BA2AC"></i>#9BA2AC 50%</span><span><i style="background:#596068"></i>#596068 75%</span><span><i style="background:#252A32"></i>#252A32 100%</span></span>
+    <span class="ctr" id="ctr"></span>
+    <button class="chip" id="ascii-toggle" type="button" aria-pressed="true" title="開關背景字元紋理">ascii</button>
+  </div></div>
 </header>
 <div class="wrap">
   <div class="fresh" id="fresh"><span><span class="dot"></span>讀取中…</span></div>
@@ -101,9 +107,11 @@ footer { color: var(--muted); font-size: 13px; padding-block: 0 40px; }
   <footer>
     全部都是假錢模擬，不是投資建議。資料：臺灣證券交易所、櫃買中心、公開資訊觀測站、Yahoo、加密貨幣交易所公開行情。
     <a href="about.html">這是什麼？</a>・<a href="https://github.com/E5alR9/tw-paper-trading">原始碼</a>
+    <div class="meta-foot">--gradient-snow-country · effect ascii · ramp .:-=+*#%@</div>
   </footer>
 </div>
 
+<script src="snow.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD" crossorigin="anonymous"></script>
 <script>
 // 網址加 ?local 時讀本機測試資料（data.local.json 不會上傳）
@@ -177,6 +185,8 @@ function render() {
     .map(([k, t]) => `<a href="#${k}"${k === tab ? ' aria-current="page"' : ""}>${t}</a>`).join("") +
     `<a href="about.html">介紹</a>`;
   freshness();
+  const tabs = TABS.filter(([k]) => k === "overview" || DATA.books[k]);
+  $("#ctr").textContent = `${tabs.findIndex(([k]) => k === tab) + 1}/${tabs.length}`;
   if (chart) { chart.destroy(); chart = null; }
   $("#main").innerHTML = tab === "overview" ? overview() : bookPage(tab);
   if (tab !== "overview") { drawChart(tab); bindRows(tab); }
@@ -350,22 +360,24 @@ function drawChart(k) {
     const isSel = n === sel, isBench = n === bench;
     return {
       label: DATA_LABEL(n), data: pts.map(([x, v]) => ({ x: toX(x), y: +((v / b0 - 1) * 100).toFixed(3) })),
-      borderColor: isSel ? css("--accent") : isBench ? css("--ink") : css("--line"),
-      borderWidth: isSel ? 2.5 : isBench ? 1.8 : 1, borderDash: isBench ? [5, 4] : [],
+      borderColor: isSel ? "#252A32" : isBench ? "#596068" : "rgba(89,96,104,.38)",
+      borderWidth: isSel ? 2 : isBench ? 1.4 : 0.8, borderDash: isBench ? [5, 4] : [],
       pointRadius: 0, tension: 0, order: isSel ? 0 : isBench ? 1 : 2,
     };
   });
-  const tick = css("--muted"), grid = css("--rule");
+  const tick = "#444b54", grid = "rgba(37,42,50,.12)";
+  const mono = { family: "'IBM Plex Mono', ui-monospace, monospace", size: 11, weight: 300 };
   chart = new Chart($("#cv"), {
     type: "line", data: { labels, datasets },
     options: {
       animation: false, maintainAspectRatio: false, parsing: true,
       interaction: { mode: "nearest", axis: "x", intersect: false },
       plugins: { legend: { display: false },
-        tooltip: { filter: (it) => it.dataset.order < 2, callbacks: { label: (it) => `${it.dataset.label}：${it.parsed.y > 0 ? "+" : ""}${it.parsed.y.toFixed(2)}%` } } },
+        tooltip: { backgroundColor: "#252A32", titleColor: "#D6DADF", bodyColor: "#D6DADF", borderColor: "#9BA2AC", borderWidth: 1, cornerRadius: 0, padding: 10,
+          titleFont: { ...mono, weight: 400 }, bodyFont: { ...mono, size: 12, weight: 400 }, filter: (it) => it.dataset.order < 2, callbacks: { label: (it) => `${it.dataset.label}：${it.parsed.y > 0 ? "+" : ""}${it.parsed.y.toFixed(2)}%` } } },
       scales: {
-        x: { type: "category", ticks: { color: tick, maxTicksLimit: 8, autoSkip: true, maxRotation: 0 }, grid: { color: grid } },
-        y: { ticks: { color: tick, callback: (v) => `${+Number(v).toFixed(2)}%` }, grid: { color: grid } },
+        x: { type: "category", ticks: { color: tick, font: mono, maxTicksLimit: 8, autoSkip: true, maxRotation: 0 }, grid: { color: grid }, border: { color: "#596068" } },
+        y: { border: { display: false }, ticks: { color: tick, font: mono, callback: (v) => `${+Number(v).toFixed(2)}%` }, grid: { color: grid } },
       },
     },
   });
