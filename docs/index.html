@@ -177,7 +177,7 @@ function render() {
   const tab = TABS.some(([k]) => k === route && (k === "overview" || DATA.books[k])) ? route : (DATA.books[HOME] ? HOME : "overview");
   $("#nav").innerHTML = TABS.filter(([k]) => k === "overview" || DATA.books[k])
     .map(([k, t]) => `<a href="#${k}"${k === tab ? ' aria-current="page"' : ""}>${t}</a>`).join("") +
-    `<a href="about.html">介紹</a>`;
+    `<a href="pnl.html">損益</a><a href="about.html">介紹</a>`;
   freshness();
   const tabs = TABS.filter(([k]) => k === "overview" || DATA.books[k]);
   $("#ctr").innerHTML = `<b>${tabs.findIndex(([k]) => k === tab) + 1}</b><span>/${tabs.length}</span>`;
