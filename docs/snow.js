@@ -9,7 +9,7 @@
   function draw() {
     if (!cv || root.dataset.ascii === "off") return;
     var w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
-    var x0 = w < 760 ? 48 : 72;
+    var x0 = 0;
     cv.width = w * dpr; cv.height = h * dpr;
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     var cw = w < 600 ? 8 : 10, ch = cw * 1.5; g.font = cw * 1.4 + "px 'IBM Plex Mono', ui-monospace, monospace"; g.textBaseline = "top";

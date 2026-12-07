@@ -15,15 +15,15 @@
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; color: var(--ink); font: 15px/1.7 var(--f-body); }
 a { color: var(--ink); text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.wrap { max-width: 1080px; margin: 0 auto; padding-left: calc(var(--rail) + 14px); padding-right: max(16px, env(safe-area-inset-right)); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right)); }
 header.top { position: relative; background: var(--veil); border-bottom: 1px solid var(--rule); padding-top: env(safe-area-inset-top); }
 .brand { display: grid; gap: 4px; padding-block: 22px 6px; }
 .brand h1 { margin: 0; font: 200 clamp(22px, 5.4vw, 40px)/1.2 var(--f-display); letter-spacing: .16em; }
 .brand p { margin: 0; color: var(--muted); font-size: 12px; letter-spacing: .1em; }
 /* 寬螢幕：標題直排成一條字脊 */
 @media (min-width: 1000px) {
-  .wrap { padding-left: calc(var(--rail) + 120px); }
-  .brand h1 { position: absolute; left: calc(var(--rail) + 66px); top: 26px; transform-origin: 0 0; transform: rotate(90deg); white-space: nowrap; font-size: 40px; letter-spacing: .3em; z-index: 3; }
+  .wrap { padding-left: 110px; }
+  .brand h1 { position: absolute; left: 76px; top: 26px; transform-origin: 0 0; transform: rotate(90deg); white-space: nowrap; font-size: 40px; letter-spacing: .3em; z-index: 3; }
   header.top { min-height: 0; }
   .brand { padding-block: 22px 6px; }
   .brand h1 { padding-top: 0; }
@@ -85,7 +85,6 @@ footer { color: var(--ink); font-size: 13px; padding: 16px 20px 24px; margin-blo
 </style>
 </head>
 <body>
-<div class="rail" aria-hidden="true"><div>0%<br>#D6DADF</div><div>25%<br>#C7CDD4</div><div>50%<br>#9BA2AC</div><div>75%<br>#596068</div><div>100%<br>#252A32</div></div>
 <canvas id="ascii" aria-hidden="true"></canvas>
 <header class="top">
   <div class="wrap">

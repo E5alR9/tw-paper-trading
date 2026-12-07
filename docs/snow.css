@@ -1,5 +1,4 @@
-:root { --rail: 48px; }
-@media (min-width: 760px) { :root { --rail: 72px; } }
+:root { --rail: 0px; }
 /* Snow country：冷灰色、ASCII 半色調、細字體。index.html 與 about.html 共用。 */
 :root {
   --s0: #D6DADF; --s25: #C7CDD4; --s50: #9BA2AC; --s75: #596068; --s100: #252A32;
@@ -22,14 +21,6 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -2;
 #ascii { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 html[data-ascii="off"] #ascii { display: none; }
 
-/* 左側色票欄：五段純色，標註百分比與色碼 */
-.rail { position: fixed; left: 0; top: 0; bottom: 0; width: var(--rail); z-index: 10; display: grid; grid-template-rows: repeat(5, 1fr); pointer-events: none; }
-.rail div { padding: 8px 0 0 7px; font: 400 9px/1.35 var(--f-mono); color: #1b1f25; letter-spacing: .02em; }
-.rail div:nth-child(4), .rail div:nth-child(5) { color: #D6DADF; }
-.rail div:nth-child(5) { background: #252A32; }
-.rail div:nth-child(1) { background: #D6DADF; } .rail div:nth-child(2) { background: #C7CDD4; }
-.rail div:nth-child(3) { background: #9BA2AC; } .rail div:nth-child(4) { background: #596068; }
-@media (min-width: 760px) { .rail div { font-size: 11px; padding: 10px 0 0 10px; } }
 /* 計數與 ascii 開關 */
 .specimen { display: flex; align-items: center; justify-content: space-between; padding-block: 10px; font: 400 12px/1.4 var(--f-mono); }
 .specimen .ctr { font: 600 20px/1 var(--f-mono); color: var(--ink); letter-spacing: .02em; }
