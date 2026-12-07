@@ -11,7 +11,7 @@
 /* 版面：單欄文件，像券商的對帳單——左邊細欄放標籤，右邊放內容；台股慣例紅漲綠跌 */
 body { margin: 0; color: var(--ink); font: 16px/1.75 var(--f-body); }
 .wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 64px; position: relative;
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  padding-left: calc(var(--rail) + 14px); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 header { display: grid; gap: 12px; padding: 24px 20px 28px; border-bottom: 1px solid var(--ink); background: var(--veil); }
 .eyebrow { font: 500 13px/1 var(--f-mono); letter-spacing: .08em; color: var(--muted); }
 h1 { font: 200 clamp(30px, 6vw, 44px)/1.2 var(--f-display); letter-spacing: .12em; margin: 0; text-wrap: balance; }
@@ -55,6 +55,7 @@ a { color: var(--ink); text-underline-offset: 3px; text-decoration-thickness: 1p
 </style>
 </head>
 <body>
+<div class="rail" aria-hidden="true"><div>0%<br>#D6DADF</div><div>25%<br>#C7CDD4</div><div>50%<br>#9BA2AC</div><div>75%<br>#596068</div><div>100%<br>#252A32</div></div>
 <canvas id="ascii" aria-hidden="true"></canvas>
 <div class="wrap">
   <header>
@@ -160,7 +161,7 @@ a { color: var(--ink); text-underline-offset: 3px; text-decoration-thickness: 1p
   </section>
 
   <footer><a href="./">← 回到即時看板</a>・全部都是假錢模擬，不是投資建議。・<a href="https://github.com/E5alR9/tw-paper-trading">原始碼</a>
-    <div class="meta-foot"><button class="chip" id="ascii-toggle" type="button" aria-pressed="true" title="開關背景字元紋理">ascii</button> --gradient-snow-country · effect ascii · ramp .:-=+*#%@</div></footer>
+    <div class="meta-foot"><div><span>--gradient-snow-country</span></div><div><span>effect</span><span><button class="chip" id="ascii-toggle" type="button" aria-pressed="true" title="開關背景字元紋理">ascii</button></span></div><div><span>ramp</span><span>.:-=+*#%@</span></div></div></footer>
 </div>
 
 <script src="snow.js"></script>

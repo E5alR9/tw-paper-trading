@@ -9,17 +9,19 @@
   function draw() {
     if (!cv || root.dataset.ascii === "off") return;
     var w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+    var x0 = w < 760 ? 48 : 72;
     cv.width = w * dpr; cv.height = h * dpr;
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    var cw = w < 600 ? 9 : 11, ch = cw * 1.6; g.font = cw * 1.45 + "px 'IBM Plex Mono', ui-monospace, monospace"; g.textBaseline = "top";
+    var cw = w < 600 ? 8 : 10, ch = cw * 1.5; g.font = cw * 1.4 + "px 'IBM Plex Mono', ui-monospace, monospace"; g.textBaseline = "top";
     for (var r = 0, rows = Math.ceil(h / ch); r < rows; r++) {
-      var t = r / rows, p = 0.03 + 0.95 * Math.pow(t, 1.5);        // 出現機率
-      g.fillStyle = t < 0.5 ? "rgba(89,96,104," + (0.30 + t * 0.4) + ")" : "rgba(214,218,223," + (0.14 + (t - 0.5) * 0.45) + ")";
-      for (var c = 0, cols = Math.ceil(w / cw); c < cols; c++) {
+      var t = r / rows;                                  // 0 上 → 1 下
+      var heavy = 1 - t, p = Math.min(1, 0.15 + 1.6 * heavy);   // 越往下越稀疏
+      g.fillStyle = "rgba(255,255,255," + (0.62 - t * 0.38) + ")";
+      for (var c = 0, cols = Math.ceil((w - x0) / cw); c < cols; c++) {
         var a = hash(c, r), b = hash(c + 9973, r + 7919);
         if (a > p) continue;
-        var i = Math.min(9, Math.max(1, Math.round(t * 9 * (0.45 + b * 0.9))));
-        g.fillText(RAMP[i], c * cw, r * ch);
+        var i = Math.min(9, Math.max(1, Math.round(heavy * 9 * (0.55 + b * 0.7))));  // 上方 @%#，下方 .:-
+        g.fillText(RAMP[i], x0 + c * cw, r * ch);
       }
     }
   }

@@ -1,3 +1,5 @@
+:root { --rail: 48px; }
+@media (min-width: 760px) { :root { --rail: 72px; } }
 /* Snow country：冷灰色、ASCII 半色調、細字體。index.html 與 about.html 共用。 */
 :root {
   --s0: #D6DADF; --s25: #C7CDD4; --s50: #9BA2AC; --s75: #596068; --s100: #252A32;
@@ -20,13 +22,22 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -2;
 #ascii { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 html[data-ascii="off"] #ascii { display: none; }
 
-/* 標本表：色票、百分比、計數、ascii 開關 */
-.specimen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font: 400 11px/1.4 var(--f-mono); color: var(--muted); letter-spacing: .04em; padding-block: 10px; }
-.specimen .stops { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-.specimen .stops span { display: inline-flex; align-items: center; gap: 5px; }
-.specimen .stops i { width: 9px; height: 9px; display: inline-block; border: 1px solid var(--rule); }
-.specimen .ctr { margin-left: auto; color: var(--ink); }
-.chip { font: 400 11px/1 var(--f-mono); letter-spacing: .06em; color: var(--ink); background: transparent; border: 1px solid var(--ink); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
-.chip[aria-pressed="true"] { background: var(--ink); color: var(--s0); }
+/* 左側色票欄：五段純色，標註百分比與色碼 */
+.rail { position: fixed; left: 0; top: 0; bottom: 0; width: var(--rail); z-index: 10; display: grid; grid-template-rows: repeat(5, 1fr); pointer-events: none; }
+.rail div { padding: 8px 0 0 7px; font: 400 9px/1.35 var(--f-mono); color: #1b1f25; letter-spacing: .02em; }
+.rail div:nth-child(4), .rail div:nth-child(5) { color: #D6DADF; }
+.rail div:nth-child(5) { background: #252A32; }
+.rail div:nth-child(1) { background: #D6DADF; } .rail div:nth-child(2) { background: #C7CDD4; }
+.rail div:nth-child(3) { background: #9BA2AC; } .rail div:nth-child(4) { background: #596068; }
+@media (min-width: 760px) { .rail div { font-size: 11px; padding: 10px 0 0 10px; } }
+/* 計數與 ascii 開關 */
+.specimen { display: flex; align-items: center; justify-content: space-between; padding-block: 10px; font: 400 12px/1.4 var(--f-mono); }
+.specimen .ctr { font: 600 20px/1 var(--f-mono); color: var(--ink); letter-spacing: .02em; }
+.specimen .ctr b { font-weight: 600; } .specimen .ctr span { font-weight: 400; color: var(--s75); }
+.chip { font: 400 12px/1 var(--f-mono); letter-spacing: .04em; color: var(--ink); background: transparent; border: 1px solid var(--s75); border-radius: 999px; padding: 7px 16px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: rgba(255,255,255,.35); }
 .chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.meta-foot { font: 400 11px/1.6 var(--f-mono); letter-spacing: .04em; color: var(--muted); margin-top: 10px; overflow-wrap: anywhere; }
+.meta-foot { display: grid; gap: 2px; font: 400 12px/1.7 var(--f-mono); color: var(--muted); margin-top: 12px; }
+.meta-foot div { display: flex; justify-content: space-between; gap: 12px; }
+.meta-foot div span:last-child { color: var(--ink); }
+.meta-foot .chip { padding: 3px 10px; }
