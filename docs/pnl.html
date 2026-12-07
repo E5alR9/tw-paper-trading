@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>損益｜台美股模擬盤即時看板</title>
+<meta name="description" content="一眼看出模擬盤賺了還是虧了：損益金額、報酬率、本金、現在資產，每 12 秒自動更新。假錢模擬，不是投資建議。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M1 12l4-5 3 3 6-8%22 fill=%22none%22 stroke=%22%23252A32%22 stroke-width=%222%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@200;300;400;500;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="snow.css">
+<style>
+/* 色票與背景在 snow.css；這裡只放損益頁的版面。紅色＝賺、綠色＝賠（台股慣例） */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--ink); font: 15px/1.6 var(--f-body); }
+a { color: var(--ink); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.wrap { max-width: 880px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right)); }
+header.top { background: var(--veil); border-bottom: 1px solid var(--rule); padding-top: env(safe-area-inset-top); }
+.brand { display: grid; gap: 4px; padding-block: 22px 6px; }
+.brand h1 { margin: 0; font: 200 clamp(22px, 5.4vw, 36px)/1.2 var(--f-display); letter-spacing: .16em; }
+.brand p { margin: 0; color: var(--muted); font-size: 12px; letter-spacing: .1em; }
+nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+nav::after { content: ""; flex: none; width: 24px; }
+nav a { flex: none; padding: 12px 11px; color: var(--muted); text-decoration: none; border-bottom: 1px solid transparent; white-space: nowrap; letter-spacing: .06em; }
+nav a[aria-current] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
+nav a:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+nav.books { border-top: 1px solid var(--rule); }
+nav.books a { padding: 10px 11px; font-size: 14px; }
+.fresh { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 10px 14px; margin-top: 16px; font-size: 13px; background: var(--veil); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--down); display: inline-block; margin-right: 6px; }
+.dot.stale { background: var(--up); box-shadow: 0 0 0 2px var(--warn-bg); }
+.dot:not(.stale) { animation: snow-pulse 2.4s ease-out infinite; }
+.banner { background: var(--warn-bg); color: var(--warn); padding: 12px 16px; margin-top: 12px; font-size: 14px; border-left: 4px solid var(--up); }
+.banner::before { content: "! "; font-family: var(--f-mono); font-weight: 500; }
+main { padding-block: 16px 8px; display: grid; gap: 12px; }
+.up { color: var(--up); } .down { color: var(--down); }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
+/* 合計 */
+.sum { background: var(--veil); padding: 22px 20px 20px; border-top: 1px solid var(--ink); }
+.sum .cap { font: 400 12px/1.5 var(--f-mono); color: var(--muted); letter-spacing: .06em; }
+.sum .verdict { font: 500 15px/1.4 var(--f-body); letter-spacing: .12em; margin-top: 6px; }
+.sum .hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; margin: 2px 0 14px; }
+.big { font: 200 clamp(44px, 15vw, 84px)/1.05 var(--f-mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.pct { font: 300 clamp(26px, 8vw, 40px)/1.1 var(--f-mono); font-variant-numeric: tabular-nums; }
+.kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
+.kv > div { min-width: 0; }
+.kv dt { font-size: 11px; color: var(--muted); letter-spacing: .1em; }
+.kv dd { margin: 0; font: 400 15px/1.4 var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sum .kv dd { font-size: 18px; }
+@media (min-width: 560px) { .kv { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sum .kv { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* 帳戶 */
+.list { display: grid; gap: 10px; }
+.acct { background: var(--veil); padding: 16px 16px 14px; border-top: 1px solid var(--rule); }
+.acct.bench { opacity: .78; background: rgba(221, 224, 228, .72); }
+.acct.bench .big { font-weight: 200; }
+.acct h3 { margin: 0; font: 500 15px/1.4 var(--f-body); letter-spacing: .06em; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.acct h3 small { font: 400 11px/1.6 var(--f-body); color: var(--muted); border: 1px solid var(--rule); padding: 0 7px; letter-spacing: .08em; }
+.acct .hero { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; margin: 4px 0 12px; }
+.acct .big { font-size: clamp(32px, 10vw, 46px); }
+.acct .pct { font-size: clamp(22px, 6.5vw, 30px); }
+@media (min-width: 560px) { .acct .kv { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.hint { font-size: 12px; color: var(--muted); margin: 4px 2px 0; }
+.empty { background: var(--veil); padding: 20px; }
+@keyframes tick { from { background-color: rgba(255, 255, 255, .85); } to { background-color: transparent; } }
+.tick { animation: tick 1.4s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tick { animation: none; } }
+footer { color: var(--ink); font-size: 13px; padding: 16px 20px 24px; margin-block: 8px 40px; background: var(--veil); }
+</style>
+</head>
+<body>
+<canvas id="ascii" aria-hidden="true"></canvas>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <h1 data-reveal>損益</h1>
+      <p>賺了還是虧了・假錢模擬・不是投資建議</p>
+    </div>
+    <nav aria-label="頁面"><a href="./">看板</a><a href="pnl.html" aria-current="page">損益</a><a href="about.html">介紹</a></nav>
+    <nav class="books" id="books" aria-label="帳本"></nav>
+  </div>
+  <div class="wrap"><div class="specimen">
+    <span class="ctr" id="ctr"></span>
+    <button class="chip" id="ascii-toggle" type="button" aria-pressed="true" title="開關背景字元紋理">ascii</button>
+  </div></div>
+</header>
+<div class="wrap">
+  <div class="fresh" id="fresh" role="status"><span><span class="dot stale"></span>讀取中…</span></div>
+  <div id="banner"></div>
+  <main id="main" aria-live="off"><div class="empty">讀取資料中…</div></main>
+  <p class="hint" id="notes"></p>
+  <footer>
+    全部都是假錢模擬，不是投資建議。<a href="./">← 回看板</a>・<a href="about.html">這是什麼？</a>・<a href="https://github.com/E5alR9/tw-paper-trading">原始碼</a>
+    <div class="meta-foot"><div><span>--gradient-snow-country</span></div><div><span>effect</span><span>ascii</span></div><div><span>ramp</span><span>.:-=+*#%@</span></div></div>
+  </footer>
+</div>
+
+<script src="snow.js"></script>
+<script src="data-source.js"></script>
+<script>
+// 這頁只看 PnlSource 整理好的快照；怎麼抓資料、限流怎麼辦都在 data-source.js
+const LOCAL = new URLSearchParams(location.search).has("local");   // ?local 讀 data.local.json
+const TICK_MS = 12000;   // 每 12 秒問一次；真正連網的頻率由 data-source.js 依 GitHub 剩餘額度決定
+const STALE_MIN = 10;
+const HOME = "live";     // 預設看盤中：有成交、價格變動就會重算
+const ORDER = [["live", "盤中"], ["daily", "一般帳本"], ["wide", "盤中多盯"], ["crypto", "加密貨幣"], ["rank", "排名選股"], ["news", "新聞版"], ["us", "美股"], ["usnews", "美股X新聞"], ["macro", "X全球避險"]];
+const MINUS = "−";
+const src = PnlSource.create({ local: LOCAL });
+let SNAP = null, rendered = null, lastErr = null;
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dir = (x) => x == null ? "" : x > 0 ? "up" : x < 0 ? "down" : "";
+const grp = (x, d) => Math.abs(x).toLocaleString("zh-TW", { minimumFractionDigits: d, maximumFractionDigits: d });
+// 小數位：本金小於 1,000 的才顯示小數；趨近 0 的浮點雜訊當 0，不要出現「−0」
+const dec = (b) => (b.capital != null && b.capital < 1000 ? 2 : 0);
+function signed(x, d) { if (x == null) return "—"; const r = +x.toFixed(d); return r === 0 ? grp(0, d) : (r > 0 ? "+" : MINUS) + grp(r, d); }
+function plain(x, d) { return x == null ? "—" : grp(Math.abs(x) < 0.5 * 10 ** -d ? 0 : x, d); }
+function pctText(x, d = 2) { if (x == null) return "—"; const r = +(x * 100).toFixed(d); return r === 0 ? "0.00%" : (r > 0 ? "+" : MINUS) + grp(r, d) + "%"; }
+const UNIT = { TWD: "NT$", USD: "US$", USDT: "USDT", MIXED: "" };
+const unit = (b) => UNIT[b.currency] ?? b.currency;
+
+// ---------------------------------------------------------------- 合計（不含對照組）
+function aggregate(bk) {
+  const rows = bk.accounts.filter((a) => !a.bench && a.pnl != null);
+  if (!rows.length) return null;
+  const mixed = bk.currency === "MIXED";
+  const tot = (f) => rows.reduce((s, a) => s + a[f], 0);
+  const principal = tot("principal"), equity = tot("equity"), pnl = equity - principal;
+  const td = rows.filter((a) => a.today_pnl != null);
+  const tpnl = td.length ? td.reduce((s, a) => s + a.today_pnl, 0) : null;
+  const tbase = td.length ? td.reduce((s, a) => s + a.equity - a.today_pnl, 0) : 0;
+  const avg = rows.reduce((s, a) => s + (a["return"] ?? 0), 0) / rows.length;
+  return { n: rows.length, win: rows.filter((a) => a.pnl > 0).length, lose: rows.filter((a) => a.pnl < 0).length, mixed,
+    principal, equity, pnl, ret: mixed ? avg : pnl / principal, tpnl, tpct: tpnl != null && tbase ? tpnl / tbase : null };
+}
+
+function sumHtml(bk) {
+  const g = aggregate(bk);
+  if (!g) return `<div class="empty">這本帳本還沒有帳戶。</div>`;
+  const d = dec(bk);
+  return `<section class="sum" id="sum" aria-label="合計">
+    <div class="cap">${esc(bk.title)}・${g.n} 個帳戶合計（不含對照組）${g.mixed ? "・幣別混合，只看平均報酬" : unit(bk) ? "・單位 " + esc(unit(bk)) : ""}</div>
+    <div class="verdict" data-s="verdict"></div>
+    <div class="hero"><span class="big" data-s="pnl"></span><span class="pct" data-s="ret"></span></div>
+    <dl class="kv">
+      <div><dt>本金</dt><dd data-s="principal"></dd></div><div><dt>現在資產</dt><dd data-s="equity"></dd></div>
+      <div><dt>今日漲跌</dt><dd data-s="today"></dd></div><div><dt>賺／賠帳戶</dt><dd data-s="wl"></dd></div>
+    </dl></section>`;
+}
+function sumFill(bk) {
+  const g = aggregate(bk); if (!g) return;
+  const d = dec(bk), put = (k, t, c) => { const el = $(`[data-s="${k}"]`); if (!el) return; if (el.textContent !== t) { el.textContent = t; if (rendered === bk.key) flash(el); } el.classList.remove("up", "down"); if (c) el.classList.add(c); };
+  const c = dir(g.pnl);
+  put("verdict", g.pnl > 0 ? "賺了" : g.pnl < 0 ? "虧了" : "持平", c);
+  put("pnl", g.mixed ? "—" : signed(g.pnl, d), g.mixed ? "" : c);
+  put("ret", pctText(g.ret), dir(g.ret));
+  put("principal", g.mixed ? "—" : plain(g.principal, d)); put("equity", g.mixed ? "—" : plain(g.equity, d));
+  put("today", g.tpnl == null ? "—" : g.mixed ? pctText(g.tpct) : `${signed(g.tpnl, d)}（${pctText(g.tpct)}）`, dir(g.tpnl));
+  put("wl", `${g.win} 賺・${g.lose} 賠`);
+}
+
+// ---------------------------------------------------------------- 帳戶卡片（原地更新）
+function cardHtml(a) {
+  return `<article class="acct${a.bench ? " bench" : ""}" data-name="${esc(a.name)}">
+    <h3>${esc(a.label)}${a.bench ? "<small>對照</small>" : ""}</h3>
+    <div class="hero"><span class="big" data-f="pnl"></span><span class="pct" data-f="ret"></span></div>
+    <dl class="kv">
+      <div><dt>本金</dt><dd data-f="principal"></dd></div><div><dt>現在資產</dt><dd data-f="equity"></dd></div>
+      <div><dt>今日漲跌</dt><dd data-f="today"></dd></div><div><dt>持股檔數</dt><dd data-f="n"></dd></div>
+      <div><dt>已實現</dt><dd data-f="realized"></dd></div><div><dt>未實現</dt><dd data-f="unrealized"></dd></div>
+      <div><dt>現金</dt><dd data-f="cash"></dd></div><div><dt>持倉市值</dt><dd data-f="posval"></dd></div>
+    </dl></article>`;
+}
+function flash(el) { el.classList.remove("tick"); void el.offsetWidth; el.classList.add("tick"); }
+function cardFill(el, a, bk, animate) {
+  const d = dec(bk);
+  const put = (f, t, c) => { const n = el.querySelector(`[data-f="${f}"]`); if (n.textContent !== t) { n.textContent = t; if (animate) flash(n); } n.classList.remove("up", "down"); if (c) n.classList.add(c); };
+  const c = dir(a.pnl);
+  put("pnl", signed(a.pnl, d), c); put("ret", pctText(a["return"]), dir(a["return"] ?? a.pnl));
+  put("principal", plain(a.principal, d)); put("equity", plain(a.equity, d));
+  put("today", a.today_pnl == null ? "—" : `${signed(a.today_pnl, d)}（${pctText(a.today_pct)}）`, dir(a.today_pnl));
+  put("n", a.n_positions == null ? "—" : String(a.n_positions));
+  put("realized", signed(a.realized, d), dir(a.realized)); put("unrealized", signed(a.unrealized, d), dir(a.unrealized));
+  put("cash", plain(a.cash, d)); put("posval", plain(a.position_value, d));
+}
+
+function render(snapshot) {
+  const keys = ORDER.filter(([k]) => snapshot.books[k]);
+  const route = location.hash.slice(1);
+  const key = keys.some(([k]) => k === route) ? route : snapshot.books[HOME] ? HOME : keys[0]?.[0];
+  $("#books").innerHTML = keys.map(([k, t]) => `<a href="#${k}"${k === key ? " aria-current=\"page\"" : ""}>${t}</a>`).join("");
+  $("#ctr").innerHTML = `<b>${keys.findIndex(([k]) => k === key) + 1}</b><span>/${keys.length}</span>`;
+  const bk = key && snapshot.books[key];
+  if (!bk) { $("#main").innerHTML = `<div class="empty">沒有資料。</div>`; return; }
+
+  const sw = key !== rendered;   // 換帳本才重建，資料更新只改字
+  if (sw) {
+    $("#main").innerHTML = sumHtml(bk) + `<div class="list" id="list"></div>`;
+    $("#main").classList.remove("enter"); void $("#main").offsetWidth; $("#main").classList.add("enter");
+    const cur = $("#books a[aria-current]"); if (cur) cur.scrollIntoView({ block: "nearest", inline: "center" });
+  }
+  const list = $("#list"); if (!list) return;
+  const rows = [...bk.accounts].sort((a, b) => (b["return"] ?? -9) - (a["return"] ?? -9));   // 報酬高的在上面
+  const have = new Map([...list.children].map((e) => [e.dataset.name, e]));
+  rows.forEach((a, i) => {
+    let el = have.get(a.name);
+    if (!el) { el = document.createElement("div"); el.innerHTML = cardHtml(a); el = el.firstElementChild; }
+    cardFill(el, a, bk, !sw);
+    if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
+    have.delete(a.name);
+  });
+  have.forEach((e) => e.remove());
+  sumFill(bk);
+  rendered = key;
+  $("#notes").innerHTML = `報酬％用帳本給的報酬；損益＝現在資產−本金。已實現是用「總損益−未實現」推算（含手續費、稅），未實現是這個帳戶持股損益的加總；現金＝現在資產−持倉市值。數字對不上（報價時間不同步、有空單或期貨）就顯示 —，不硬算。<br>資料更新時間：${esc(bk.as_of)}（這本帳本）。`;
+}
+
+// ---------------------------------------------------------------- 資料新不新
+function freshness() {
+  if (!SNAP) return;
+  const age = Math.max(0, Math.round(Date.now() / 1000 - SNAP.generated_ts));
+  const stale = age > STALE_MIN * 60;
+  const ago = age < 60 ? `${age} 秒前` : age < 3600 ? `${Math.round(age / 60)} 分鐘前` : `${Math.floor(age / 3600)} 小時 ${Math.round(age % 3600 / 60)} 分鐘前`;
+  $("#fresh").innerHTML = `<span><span class="dot${stale ? " stale" : ""}"></span>資料時間 ${esc(SNAP.generated)}（台北，${ago}）</span>` +
+    `<span class="mono">來源 ${esc(SNAP.source || "—")}・每 ${TICK_MS / 1000} 秒檢查</span>` +
+    (lastErr ? `<span>連線有問題：${esc(lastErr.message)}，顯示的是上一份資料</span>` : "");
+  $("#banner").innerHTML = stale ? `<div class="banner">資料已經 ${ago.replace("前", "")}沒有更新：負責上傳的電腦可能沒開，恢復後會自動補上。下面的數字是當時的樣子。</div>` : "";
+}
+
+async function tick(force) {
+  try {
+    const r = await src.poll(force);
+    lastErr = r.error;
+    if (r.snapshot) { const first = !SNAP; SNAP = r.snapshot; if (r.changed || first || rendered == null) render(SNAP); }
+    else if (r.error) { $("#fresh").innerHTML = `<span><span class="dot stale"></span>讀不到資料（${esc(r.error.message)}），等一下會自動再試</span>`; return; }
+  } catch (e) { lastErr = e; }
+  freshness();
+}
+addEventListener("hashchange", () => { if (SNAP) render(SNAP); });
+tick(true);
+setInterval(() => { if (document.visibilityState === "visible") tick(false); }, TICK_MS);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") tick(false); });
+</script>
+</body>
+</html>
