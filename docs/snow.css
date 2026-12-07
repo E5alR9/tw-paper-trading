@@ -1,0 +1,47 @@
+:root { --rail: 0px; }
+/* Snow country：冷灰色、ASCII 半色調、細字體。index.html 與 about.html 共用。 */
+:root {
+  --s0: #D6DADF; --s25: #C7CDD4; --s50: #9BA2AC; --s75: #596068; --s100: #252A32;
+  --bg: #9BA2AC;
+  --veil: rgba(221, 224, 228, .90);   /* 內容區的半透明底，讓文字在任何灰階上都夠對比 */
+  --solid: #dcdfe3;                    /* 黏住的欄位／表頭用的不透明底 */
+  --paper: var(--veil);
+  --ink: #1b1f25; --muted: #444b54; --rule: rgba(37, 42, 50, .22); --chip: rgba(37, 42, 50, .09);
+  --accent: #34506b; --short: #5a5170; --line: #9BA2AC;
+  --up: #a3231a; --down: #1a6a38;     /* 紅漲綠跌，在淺灰底上對比 ≥ 5:1 */
+  --warn-bg: #252A32; --warn: #D6DADF;
+  --f-display: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-body: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+  color-scheme: light;
+}
+html { background: var(--bg); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -2;
+  background: linear-gradient(to bottom, #D6DADF 0%, #C7CDD4 25%, #9BA2AC 50%, #596068 75%, #252A32 100%); }
+#ascii { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+html[data-ascii="off"] #ascii { display: none; }
+
+/* 計數與 ascii 開關 */
+.specimen { display: flex; align-items: center; justify-content: space-between; padding-block: 10px; font: 400 12px/1.4 var(--f-mono); }
+.specimen .ctr { font: 600 20px/1 var(--f-mono); color: var(--ink); letter-spacing: .02em; }
+.specimen .ctr b { font-weight: 600; } .specimen .ctr span { font-weight: 400; color: var(--s75); }
+.chip { font: 400 12px/1 var(--f-mono); letter-spacing: .04em; color: var(--ink); background: transparent; border: 1px solid var(--s75); border-radius: 999px; padding: 7px 16px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: rgba(255,255,255,.35); }
+.chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.meta-foot { display: grid; gap: 2px; font: 400 12px/1.7 var(--f-mono); color: var(--muted); margin-top: 12px; }
+.meta-foot div { display: flex; justify-content: space-between; gap: 12px; }
+.meta-foot div span:last-child { color: var(--ink); }
+.meta-foot .chip { padding: 3px 10px; }
+/* 動畫：安靜、短；系統要求減少動態時全部關掉 */
+@keyframes snow-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes snow-letter { from { opacity: 0; filter: blur(4px); transform: translateY(-6px); } to { opacity: 1; filter: none; transform: none; } }
+@keyframes snow-pulse { 0% { box-shadow: 0 0 0 0 rgba(26,106,56,.45); } 70%, 100% { box-shadow: 0 0 0 7px rgba(26,106,56,0); } }
+h1 .ch { display: inline-block; animation: snow-letter .7s cubic-bezier(.2,.7,.2,1) both; }
+.enter > * { animation: snow-in .55s cubic-bezier(.2,.7,.2,1) both; }
+.enter > *:nth-child(2) { animation-delay: 60ms; } .enter > *:nth-child(3) { animation-delay: 120ms; }
+.enter > *:nth-child(4) { animation-delay: 180ms; } .enter > *:nth-child(5) { animation-delay: 240ms; }
+.enter > *:nth-child(n+6) { animation-delay: 300ms; }
+.flash { animation: snow-in .4s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  h1 .ch, .enter > *, .flash, .dot { animation: none !important; }
+}

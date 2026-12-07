@@ -5,44 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>台股模擬盤：這是什麼</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@200;300;400;500;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="snow.css">
 <style>
 /* 版面：單欄文件，像券商的對帳單——左邊細欄放標籤，右邊放內容；台股慣例紅漲綠跌 */
-:root {
-  --bg: #f6f7f5;
-  --paper: #ffffff;
-  --ink: #1d2320;
-  --muted: #5d6762;
-  --rule: #dfe3df;
-  --accent: #1f5f8b;
-  --up: #c0392b;      /* 漲：紅 */
-  --down: #1e8449;    /* 跌：綠 */
-  --chip: #eef2ef;
-  --f-display: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
-  --f-body: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #121715; --paper: #1a201d; --ink: #e4e9e6; --muted: #9aa5a0; --rule: #2d3531;
-    --accent: #6fb3e0; --up: #ff6b5e; --down: #4cc47d; --chip: #232b27; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #121715; --paper: #1a201d; --ink: #e4e9e6; --muted: #9aa5a0; --rule: #2d3531;
-  --accent: #6fb3e0; --up: #ff6b5e; --down: #4cc47d; --chip: #232b27; color-scheme: dark;
-}
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.75 var(--f-body); }
-.wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 64px;
+body { margin: 0; color: var(--ink); font: 16px/1.75 var(--f-body); }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 64px; position: relative;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-header { display: grid; gap: 12px; padding-bottom: 28px; border-bottom: 2px solid var(--ink); }
+header { display: grid; gap: 12px; padding: 24px 20px 28px; border-bottom: 1px solid var(--ink); background: var(--veil); }
 .eyebrow { font: 500 13px/1 var(--f-mono); letter-spacing: .08em; color: var(--muted); }
-h1 { font: 900 clamp(30px, 6vw, 44px)/1.2 var(--f-display); margin: 0; text-wrap: balance; }
+h1 { font: 200 clamp(30px, 6vw, 44px)/1.2 var(--f-display); letter-spacing: .12em; margin: 0; text-wrap: balance; }
 .lede { font-size: 18px; margin: 0; max-width: 40em; }
 .stamp { display: flex; flex-wrap: wrap; gap: 8px; }
-.stamp span { font: 500 13px/1 var(--f-body); background: var(--chip); border: 1px solid var(--rule); padding: 7px 10px; border-radius: 3px; }
-section { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 24px; padding: 32px 0; border-bottom: 1px solid var(--rule); }
-section > h2 { font: 600 19px/1.4 var(--f-display); margin: 0; color: var(--accent); }
+.stamp span { font: 400 12px/1 var(--f-body); border: 1px solid var(--rule); padding: 7px 10px; }
+section { background: var(--veil); display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 24px; padding: 32px 20px; margin-top: 12px; border-top: 1px solid var(--ink); }
+section > h2 { font: 300 19px/1.4 var(--f-display); letter-spacing: .08em; margin: 0; color: var(--ink); }
 section > div { min-width: 0; }
 section p { margin: 0 0 12px; max-width: 40em; }
 section p:last-child { margin-bottom: 0; }
@@ -55,31 +32,34 @@ th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rul
 th { font-weight: 700; font-size: 13px; color: var(--muted); letter-spacing: .04em; border-bottom: 1px solid var(--ink); white-space: nowrap; }
 td.num, th.num { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .up { color: var(--up); } .down { color: var(--down); }
-code { font: 14px var(--f-mono); background: var(--chip); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+code { font: 14px var(--f-mono); background: var(--chip); padding: 1px 5px; overflow-wrap: anywhere; }
 .day { list-style: none; padding: 0; display: grid; gap: 0; }
 .day li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; padding: 9px 0; border-bottom: 1px dashed var(--rule); }
 .day li:last-child { border-bottom: 0; }
-.day time { font: 500 15px/1.75 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--accent); }
+.day time { font: 400 15px/1.75 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
 .note { font-size: 14px; color: var(--muted); }
 .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 12px; }
-.flow b { font-weight: 500; background: var(--paper); border: 1px solid var(--rule); padding: 6px 10px; border-radius: 3px; font-size: 14px; }
+.flow b { font-weight: 400; border: 1px solid var(--ink); padding: 6px 10px; font-size: 14px; }
 .flow i { font-style: normal; color: var(--muted); }
 .finding { border-left: 3px solid var(--ink); padding: 2px 0 2px 14px; margin: 0 0 14px; }
 .finding:last-child { margin-bottom: 0; }
 .finding strong { display: block; }
-footer { padding-top: 24px; font-size: 14px; color: var(--muted); }
-a { color: var(--accent); }
+footer { margin-top: 12px; padding: 20px; font-size: 14px; color: var(--ink); background: var(--veil); }
+a { color: var(--ink); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.meta-foot { margin-top: 8px; }
 @media (max-width: 640px) {
-  section { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 26px 0; }
+  section { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 22px 14px; }
+  header { padding: 20px 14px 24px; }
   .day li { grid-template-columns: 78px minmax(0, 1fr); gap: 10px; }
 }
 </style>
 </head>
 <body>
+<canvas id="ascii" aria-hidden="true"></canvas>
 <div class="wrap">
   <header>
     <div class="eyebrow">台股＋加密貨幣 · 假錢模擬交易 · 2026-12-02</div>
-    <h1>trading-mvp 模擬盤</h1>
+    <h1 data-reveal>trading-mvp 模擬盤</h1>
     <p class="lede">用假錢、照真實行情，自動幫好幾套投資方法記帳，看哪一套真的贏得過「買 0050 抱著不動」。從頭到尾不碰真錢、不開戶、不下真的單。</p>
     <div class="stamp"><span>台股＋加密貨幣</span><span>每天自動跑</span><span>只用官方公開資料</span><span>兩台電腦接力</span></div>
   </header>
@@ -179,8 +159,10 @@ a { color: var(--accent); }
     </div>
   </section>
 
-  <footer><a href="./">← 回到即時看板</a>・全部都是假錢模擬，不是投資建議。・<a href="https://github.com/E5alR9/tw-paper-trading">原始碼</a></footer>
+  <footer><a href="./">← 回到即時看板</a>・全部都是假錢模擬，不是投資建議。・<a href="https://github.com/E5alR9/tw-paper-trading">原始碼</a>
+    <div class="meta-foot"><div><span>--gradient-snow-country</span></div><div><span>effect</span><span><button class="chip" id="ascii-toggle" type="button" aria-pressed="true" title="開關背景字元紋理">ascii</button></span></div><div><span>ramp</span><span>.:-=+*#%@</span></div></div></footer>
 </div>
 
+<script src="snow.js"></script>
 </body>
 </html>
