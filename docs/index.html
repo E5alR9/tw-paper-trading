@@ -70,9 +70,12 @@ footer { color: var(--ink); font-size: 13px; padding: 16px 20px 24px; margin-blo
   .grid2 { grid-template-columns: minmax(0, 1fr); } .chart { height: 260px; } .panel { padding: 14px; }
   /* 手機：底板改不透明，固定的第一欄才會跟其他格子同色，捲過去的數字也不會透出來 */
   .panel { background: var(--solid); }
-  .tbl td:first-child, .tbl th:first-child { position: sticky; left: 0; background: var(--solid); z-index: 1; }
+  /* 固定的第一欄：限制寬度、長名稱換行，右邊加一條細線，捲過去的格子看起來是滑到它底下 */
+  .tbl td:first-child, .tbl th:first-child { position: sticky; left: 0; background: var(--solid); z-index: 1;
+    min-width: 8.5em; max-width: 10.5em; white-space: normal; overflow-wrap: break-word; box-shadow: inset -1px 0 0 var(--rule); }
   .tbl tr.sel td, .tbl tr.sel td:first-child { background: #cccfd3; }
   .tbl.scroll thead th:first-child { z-index: 3; }
+  .tbl td.n:first-child, .tbl th.n:first-child { text-align: left; }
 }
 nav a, .card, tbody tr td, .chip, .step { transition: color .25s, border-color .25s, background-color .25s; }
 .dot:not(.stale) { animation: snow-pulse 2.4s ease-out infinite; }
@@ -275,7 +278,7 @@ function bookPage(k) {
   if (b.exits && b.exits.length) {
     const mac = k === "macro";
     extra += `<section class="panel"><h3>${mac ? "X 版換成現金／買回的紀錄" : "因利空賣出"}</h3><div class="tbl"><table><thead><tr><th>日期</th><th>${mac ? "帳戶" : "股票"}</th>${b.exits.some((e) => e.reason) ? "<th>理由</th>" : ""}</tr></thead><tbody>${
-      b.exits.map((e) => `<tr><td>${esc(e.date)}</td><td>${mac ? `${esc(DATA_LABEL(e.symbol))}：${esc(e.name || "")}` : `${esc(e.symbol)} ${esc(e.name || "")}`}</td>${b.exits.some((x) => x.reason) ? `<td style="white-space:normal">${esc(e.reason || "")}</td>` : ""}</tr>`).join("")}</tbody></table></div></section>`;
+      b.exits.map((e) => `<tr><td>${esc(e.date)}</td><td>${mac ? `${esc(DATA_LABEL(e.symbol))}：${esc(e.name || "")}` : `${esc(e.symbol)} ${esc(e.name || "")}`}</td>${b.exits.some((x) => x.reason) ? `<td style="white-space:normal;min-width:16em">${esc(e.reason || "")}</td>` : ""}</tr>`).join("")}</tbody></table></div></section>`;
   }
   if (k === "usnews") {
     const j = b.judgment;
