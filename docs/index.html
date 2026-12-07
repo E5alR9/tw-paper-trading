@@ -72,6 +72,8 @@ footer { color: var(--ink); font-size: 13px; padding: 16px 20px 24px; margin-blo
   .tbl tr.sel td:first-child { background: #cfd3d8; }
   .tbl.scroll thead th:first-child { z-index: 3; }
 }
+nav a, .card, tbody tr td, .chip { transition: color .25s, border-color .25s, background-color .25s; }
+.dot:not(.stale) { animation: snow-pulse 2.4s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -80,7 +82,7 @@ footer { color: var(--ink); font-size: 13px; padding: 16px 20px 24px; margin-blo
 <header class="top">
   <div class="wrap">
     <div class="brand">
-      <h1>台美股模擬盤即時看板</h1>
+      <h1 data-reveal>台美股模擬盤即時看板</h1>
       <p>假錢・照真實行情自動記帳・不是投資建議</p>
     </div>
     <nav id="nav" aria-label="帳本"></nav>
@@ -121,7 +123,7 @@ const TABS = [
 const BENCH = { daily: "BuyHold_0050", rank: "BuyHold_0050", news: "BuyHold_0050", live: "Hold", wide: "Hold", crypto: "Hold",
   us: "BuyHold_SPY", usnews: "BuyHold_SPY", macro: "Hold_0050" };
 const CUR = (b) => b.currency === "USD" ? "美元" : b.currency === "MIXED" ? "（0050、台指期是台幣，SPY、比特幣是美元）" : "元";
-let DATA = null, chart = null, selected = {};
+let DATA = null, chart = null, selected = {}, lastTab = null, animateChart = false;
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -179,7 +181,11 @@ function render() {
   $("#ctr").innerHTML = `<b>${tabs.findIndex(([k]) => k === tab) + 1}</b><span>/${tabs.length}</span>`;
   if (chart) { chart.destroy(); chart = null; }
   $("#main").innerHTML = tab === "overview" ? overview() : bookPage(tab);
-  if (tab !== "overview") { drawChart(tab); bindRows(tab); }
+  // 換分頁時才播進場動畫；定時更新資料不重播，免得一直跳
+  const fresh = tab !== lastTab; lastTab = tab;
+  $("#main").classList.toggle("enter", fresh);
+  const cards = $(".cards"); if (cards) cards.classList.toggle("enter", fresh);
+  if (tab !== "overview") { animateChart = fresh; drawChart(tab); bindRows(tab); }
 }
 
 // ---------------------------------------------------------------- 總覽
@@ -326,7 +332,7 @@ function bindRows(k) {
   const j = $("#jump");
   if (j) j.addEventListener("click", (e) => { e.preventDefault(); $("#chart-title").scrollIntoView({ block: "start" }); });
   document.querySelectorAll("#rows tr[data-name]").forEach((tr) => {
-    const pick = () => { selected[k] = tr.dataset.name; document.querySelectorAll("#rows tr").forEach((x) => x.classList.toggle("sel", x === tr)); drawChart(k); $("#pos").innerHTML = positionsPanel(k);
+    const pick = () => { selected[k] = tr.dataset.name; animateChart = true; document.querySelectorAll("#rows tr").forEach((x) => x.classList.toggle("sel", x === tr)); drawChart(k); $("#pos").innerHTML = positionsPanel(k); $("#pos").classList.remove("flash"); void $("#pos").offsetWidth; $("#pos").classList.add("flash");
       $("#pick").textContent = `・看的是：${DATA_LABEL(selected[k])}`;
       if (window.innerWidth < 760) $("#chart-title").scrollIntoView({ block: "start" }); };
     tr.addEventListener("click", pick);
@@ -355,12 +361,13 @@ function drawChart(k) {
       pointRadius: 0, tension: 0, order: isSel ? 0 : isBench ? 1 : 2,
     };
   });
+  const anim = animateChart && !matchMedia("(prefers-reduced-motion: reduce)").matches; animateChart = false;
   const tick = "#444b54", grid = "rgba(37,42,50,.12)";
   const mono = { family: "'IBM Plex Mono', ui-monospace, monospace", size: 11, weight: 300 };
   chart = new Chart($("#cv"), {
     type: "line", data: { labels, datasets },
     options: {
-      animation: false, maintainAspectRatio: false, parsing: true,
+      animation: anim ? { duration: 900, easing: "easeOutCubic" } : false, maintainAspectRatio: false, parsing: true,
       interaction: { mode: "nearest", axis: "x", intersect: false },
       plugins: { legend: { display: false },
         tooltip: { backgroundColor: "#252A32", titleColor: "#D6DADF", bodyColor: "#D6DADF", borderColor: "#9BA2AC", borderWidth: 1, cornerRadius: 0, padding: 10,
