@@ -223,23 +223,26 @@ function render(snapshot) {
 function freshness() {
   if (!SNAP) return;
   const agoOf = (sec) => sec < 60 ? `${sec} 秒前` : sec < 3600 ? `${Math.round(sec / 60)} 分鐘前` : `${Math.floor(sec / 3600)} 小時 ${Math.round(sec % 3600 / 60)} 分鐘前`;
-  const L = SNAP.live;
-  if (currentKey() === "live" && L) {
-    // 盤中：看盤中帳本自己的時間（交易日＋最後報價）。Cloudflare 的 generated_ts 是回應當下的時間，收盤後也會一直往前跑，不能用。
+  const key = currentKey();
+  const L = (key === "live" || key === "wide") ? SNAP[key] : null;
+  if (L) {
+    // 盤中兩本：看這本帳本自己的時間（交易日＋最後報價）。Cloudflare 的 generated_ts 是回應當下的時間，收盤後也會一直往前跑，不能用。
     const lag = L.as_of_ts ? Math.max(0, Math.round(Date.now() / 1000 - L.as_of_ts)) : null;
     const late = L.in_window && L.source === "cloudflare" && lag != null && lag > 180;   // 盤中超過 3 分鐘沒有新報價
-    $("#fresh").innerHTML = `<span><span class="dot${late ? " stale" : ""}"></span>盤中帳本 ${esc(L.as_of || "—")}（台北）</span>` +
-      `<span class="mono">來源 ${L.source === "cloudflare" ? "Cloudflare" : "網站資料（Cloudflare 連不上）"}・${L.in_window ? `盤中每 ${PnlSource.LIVE_POLL_MS / 1000} 秒更新` : "非盤中，顯示最後收盤"}</span>`;
+    const name = key === "wide" ? "盤中多盯帳本" : "盤中帳本";
+    $("#fresh").innerHTML = `<span><span class="dot${late ? " stale" : ""}"></span>${name} ${esc(L.as_of || "—")}（台北）</span>` +
+      `<span class="mono">來源 ${L.source === "cloudflare" ? "Cloudflare" : "網站資料（Cloudflare 連不上）"}・${L.in_window ? `盤中每 ${PnlSource.LIVE_POLL_MS / 1000} 秒更新` : "非盤中，開頁時更新"}</span>`;
     $("#banner").innerHTML = late ? `<div class="banner">Cloudflare 的盤中報價已經 ${agoOf(lag).replace("前", "")}沒有更新。</div>` : "";
     return;
   }
-  const age = Math.max(0, Math.round(Date.now() / 1000 - SNAP.generated_ts));
-  const stale = age > STALE_MIN * 60;
-  const ago = agoOf(age);
-  $("#fresh").innerHTML = `<span><span class="dot${stale ? " stale" : ""}"></span>資料時間 ${esc(SNAP.generated)}（台北，${ago}）</span>` +
-    `<span class="mono">來源 ${esc(SNAP.source || "—")}${L && L.source === "cloudflare" ? "・盤中 Cloudflare" : ""}・每 ${TICK_MS / 1000} 秒檢查</span>` +
+  const age = SNAP.generated_ts ? Math.max(0, Math.round(Date.now() / 1000 - SNAP.generated_ts)) : null;
+  const stale = age != null && age > STALE_MIN * 60;
+  const ago = age == null ? "—" : agoOf(age);
+  const cf = ["live", "wide"].filter((k) => SNAP[k] && SNAP[k].source === "cloudflare").length;
+  $("#fresh").innerHTML = `<span><span class="dot${stale ? " stale" : ""}"></span>資料時間 ${esc(SNAP.generated || "—")}（台北，${ago}）</span>` +
+    `<span class="mono">來源 ${esc(SNAP.source || "—")}${cf ? "・盤中" + (cf === 2 ? "兩本" : "") + " Cloudflare" : ""}・每 ${TICK_MS / 1000} 秒檢查</span>` +
     (lastErr ? `<span>連線有問題：${esc(lastErr.message)}，顯示的是上一份資料</span>` : "");
-  $("#banner").innerHTML = stale ? `<div class="banner">網站資料已經 ${ago.replace("前", "")}沒有更新（盤中 15 檔不受影響，直接讀 Cloudflare）。下面的數字是當時的樣子。</div>` : "";
+  $("#banner").innerHTML = stale ? `<div class="banner">網站資料已經 ${ago.replace("前", "")}沒有更新（盤中兩本不受影響，直接讀 Cloudflare）。下面的數字是當時的樣子。</div>` : "";
 }
 function currentKey() {
   if (!SNAP) return null;
