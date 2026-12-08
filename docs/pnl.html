@@ -222,13 +222,30 @@ function render(snapshot) {
 // ---------------------------------------------------------------- 資料新不新
 function freshness() {
   if (!SNAP) return;
+  const agoOf = (sec) => sec < 60 ? `${sec} 秒前` : sec < 3600 ? `${Math.round(sec / 60)} 分鐘前` : `${Math.floor(sec / 3600)} 小時 ${Math.round(sec % 3600 / 60)} 分鐘前`;
+  const L = SNAP.live;
+  if (currentKey() === "live" && L) {
+    // 盤中：看盤中帳本自己的時間（交易日＋最後報價）。Cloudflare 的 generated_ts 是回應當下的時間，收盤後也會一直往前跑，不能用。
+    const lag = L.as_of_ts ? Math.max(0, Math.round(Date.now() / 1000 - L.as_of_ts)) : null;
+    const late = L.in_window && L.source === "cloudflare" && lag != null && lag > 180;   // 盤中超過 3 分鐘沒有新報價
+    $("#fresh").innerHTML = `<span><span class="dot${late ? " stale" : ""}"></span>盤中帳本 ${esc(L.as_of || "—")}（台北）</span>` +
+      `<span class="mono">來源 ${L.source === "cloudflare" ? "Cloudflare" : "網站資料（Cloudflare 連不上）"}・${L.in_window ? `盤中每 ${PnlSource.LIVE_POLL_MS / 1000} 秒更新` : "非盤中，顯示最後收盤"}</span>`;
+    $("#banner").innerHTML = late ? `<div class="banner">Cloudflare 的盤中報價已經 ${agoOf(lag).replace("前", "")}沒有更新。</div>` : "";
+    return;
+  }
   const age = Math.max(0, Math.round(Date.now() / 1000 - SNAP.generated_ts));
   const stale = age > STALE_MIN * 60;
-  const ago = age < 60 ? `${age} 秒前` : age < 3600 ? `${Math.round(age / 60)} 分鐘前` : `${Math.floor(age / 3600)} 小時 ${Math.round(age % 3600 / 60)} 分鐘前`;
+  const ago = agoOf(age);
   $("#fresh").innerHTML = `<span><span class="dot${stale ? " stale" : ""}"></span>資料時間 ${esc(SNAP.generated)}（台北，${ago}）</span>` +
-    `<span class="mono">來源 ${esc(SNAP.source || "—")}・每 ${TICK_MS / 1000} 秒檢查</span>` +
+    `<span class="mono">來源 ${esc(SNAP.source || "—")}${L && L.source === "cloudflare" ? "・盤中 Cloudflare" : ""}・每 ${TICK_MS / 1000} 秒檢查</span>` +
     (lastErr ? `<span>連線有問題：${esc(lastErr.message)}，顯示的是上一份資料</span>` : "");
-  $("#banner").innerHTML = stale ? `<div class="banner">資料已經 ${ago.replace("前", "")}沒有更新：負責上傳的電腦可能沒開，恢復後會自動補上。下面的數字是當時的樣子。</div>` : "";
+  $("#banner").innerHTML = stale ? `<div class="banner">網站資料已經 ${ago.replace("前", "")}沒有更新（盤中 15 檔不受影響，直接讀 Cloudflare）。下面的數字是當時的樣子。</div>` : "";
+}
+function currentKey() {
+  if (!SNAP) return null;
+  const keys = ORDER.filter(([k]) => SNAP.books[k]).map(([k]) => k);
+  const route = location.hash.slice(1);
+  return keys.includes(route) ? route : keys.includes(HOME) ? HOME : keys[0];
 }
 
 async function tick(force) {
@@ -240,7 +257,7 @@ async function tick(force) {
   } catch (e) { lastErr = e; }
   freshness();
 }
-addEventListener("hashchange", () => { if (SNAP) render(SNAP); });
+addEventListener("hashchange", () => { if (SNAP) { render(SNAP); freshness(); } });
 tick(true);
 setInterval(() => { if (document.visibilityState === "visible") tick(false); }, TICK_MS);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") tick(false); });

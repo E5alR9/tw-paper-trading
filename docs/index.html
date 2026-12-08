@@ -109,6 +109,7 @@ nav a, .card, tbody tr td, .chip, .step { transition: color .25s, border-color .
 </div>
 
 <script src="snow.js"></script>
+<script src="data-source.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD" crossorigin="anonymous"></script>
 <script>
 // 網址加 ?local 時讀本機測試資料（data.local.json 不會上傳）
@@ -152,27 +153,82 @@ async function fetchData() {
   return r.json();
 }
 
-let loading = false;
+// 盤中 15 檔（2026-12-07 起由 Cloudflare 記帳）：盤中分頁、總覽的盤中卡片、跨分頁最新成交都改讀 Cloudflare 的 /site/live
+//（規則在 data-source.js 的 createLiveFeed：盤中每 12 秒、其他時間開頁抓一次拿最後收盤；抓不到就用 data.json 裡的 books.live）
+const liveFeed = PnlSource.createLiveFeed({ local: LOCAL });
+let SITE = null, siteTs = null, shownSite = null, liveShown = null, loading = false;
+
+// 要顯示的盤中帳本：Cloudflare 抓到的；但若 Cloudflare 連不上、而且 data.json 裡的盤中帳本比較新（交易日＋最後報價），就用 data.json 的
+function livePick() {
+  const info = liveFeed.info();
+  let b = info.book;
+  const siteLive = SITE && SITE.books && SITE.books.live, siteLiveTs = PnlSource.liveAsOfTs(siteLive);
+  if (b && info.failed && siteLiveTs && info.as_of_ts && siteLiveTs > info.as_of_ts) b = null;
+  return { book: b, fromCloud: !!b };
+}
+function compose() {
+  if (!SITE) return false;
+  const { book } = livePick();
+  const d = PnlSource.mergeLive(SITE, book);
+  const sig = JSON.stringify(book || (SITE.books && SITE.books.live) || null);
+  const changed = shownSite !== SITE || sig !== liveShown;   // data.json 換了，或盤中帳本內容變了，才重畫
+  shownSite = SITE;
+  DATA = SITE; liveShown = sig;
+  if (book) DATA = d;
+  return changed;
+}
 async function load() {
   if (loading) return;
   loading = true;
+  let siteUpdated = false, err = null;
   try {
     const d = await fetchData();
-    if (!DATA || d.generated_ts >= DATA.generated_ts) { DATA = d; render(); }  // raw 可能比 API 舊，舊的不蓋新的
-    else freshness();
-  } catch (e) {
-    $("#fresh").innerHTML = `<span><span class="dot stale"></span>讀不到資料（${esc(e.message)}），等一下會自動再試</span>`;
-  } finally { loading = false; }
+    if (!SITE || SITE.generated_ts == null || d.generated_ts >= SITE.generated_ts) {   // raw 可能比 API 舊，舊的不蓋新的
+      siteUpdated = siteTs == null || d.generated_ts > siteTs;
+      SITE = d; siteTs = d.generated_ts;
+    }
+  } catch (e) { err = e; }
+  await liveFeed.poll({ siteUpdated });
+  loading = false;
+  if (!SITE) {
+    // data.json 讀不到，但 Cloudflare 有盤中帳本：至少顯示盤中
+    const { book } = livePick();
+    if (!book) { $("#fresh").innerHTML = `<span><span class="dot stale"></span>讀不到資料（${esc(err ? err.message : "")}），等一下會自動再試</span>`; return; }
+    SITE = { books: {} };
+  }
+  if (compose() || !DATA.generated_ts) render(); else freshness();
+}
+
+// 盤中：每 12 秒只問 Cloudflare（不問 GitHub）
+async function pollLive() {
+  if (document.visibilityState !== "visible" || loading) return;
+  if (!PnlSource.inLiveWindow()) { if (DATA) freshness(); return; }
+  await liveFeed.poll();
+  if (!SITE && livePick().book) SITE = { books: {} };
+  if (compose()) render(); else freshness();
 }
 
 function freshness() {
-  const age = Math.round((Date.now() / 1000 - DATA.generated_ts) / 60);
-  const stale = age > 20;
+  const tab = location.hash.slice(1) || HOME;
+  const lp = livePick();
+  if (tab === "live" && DATA.books.live) {
+    // 盤中分頁：看盤中帳本自己的時間（交易日＋最後報價），不看 data.json 的上傳時間
+    const b = DATA.books.live, inWin = PnlSource.inLiveWindow();
+    const ts = PnlSource.liveAsOfTs(b), lag = ts ? Math.round((Date.now() / 1000 - ts) / 60) : null;
+    const late = inWin && lp.fromCloud && lag != null && lag > 3;   // 盤中 Cloudflare 超過 3 分鐘沒有新報價
+    $("#fresh").innerHTML =
+      `<span><span class="dot${late ? " stale" : ""}"></span>盤中帳本：交易日 ${esc(b.session)}，最後報價 ${esc(b.last_poll || "—")}（台北）</span>` +
+      `<span>${lp.fromCloud ? "來源 Cloudflare" : "來源 網站資料（Cloudflare 連不上）"}・${inWin ? "盤中每 12 秒更新" : "非盤中，顯示最後收盤"}</span>`;
+    $("#banner").innerHTML = late ? `<div class="banner">Cloudflare 的盤中報價已經 ${lag} 分鐘沒有更新。</div>` : "";
+    return;
+  }
+  const age = DATA.generated_ts ? Math.round((Date.now() / 1000 - DATA.generated_ts) / 60) : null;
+  const stale = age != null && age > 20;
   $("#fresh").innerHTML =
-    `<span><span class="dot${stale ? " stale" : ""}"></span>資料時間 ${esc(DATA.generated)}（台北，${age < 1 ? "剛剛" : age + " 分鐘前"}）</span>` +
-    `<span>台股盤中每分鐘更新、其他時間每 5 分鐘；這頁開著會自己更新</span>`;
+    `<span><span class="dot${stale ? " stale" : ""}"></span>資料時間 ${esc(DATA.generated || "—")}（台北，${age == null ? "—" : age < 1 ? "剛剛" : age + " 分鐘前"}）</span>` +
+    `<span>盤中 15 檔直接讀 Cloudflare（盤中每 12 秒）；其他帳本一天上傳幾次；這頁開著會自己更新</span>`;
   $("#banner").innerHTML = stale
-    ? `<div class="banner">資料已經 ${age} 分鐘沒有更新：負責上傳的電腦可能沒開，恢復後會自動補上。</div>` : "";
+    ? `<div class="banner">網站資料已經 ${age} 分鐘沒有更新（盤中 15 檔不受影響，直接讀 Cloudflare）。</div>` : "";
 }
 
 function render() {
@@ -426,6 +482,7 @@ $("#next").addEventListener("click", () => go(1));
 })();
 load();
 setInterval(() => { if (document.visibilityState === "visible") load(); }, POLL_MS);
+setInterval(pollLive, PnlSource.LIVE_POLL_MS);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load(); });
 </script>
 </body>

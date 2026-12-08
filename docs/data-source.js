@@ -12,8 +12,7 @@
   "use strict";
   var API = "https://api.github.com/repos/E5alR9/tw-paper-trading/contents/data.json?ref=site-data";
   var RAW = "https://raw.githubusercontent.com/E5alR9/tw-paper-trading/site-data/data.json";
-  // 之後才會有的更快來源：可有可無，連不上（沒部署、被 CORS 擋、逾時）就安靜地繼續用 site-data
-  var WORKER = "https://tw-paper-live.e5alr9.workers.dev/status";
+  // 盤中 15 檔的即時來源：Cloudflare Worker 的 /site/live（見下面 createLiveFeed）
   var BENCH = { daily: "BuyHold_0050", rank: "BuyHold_0050", news: "BuyHold_0050", live: "Hold", wide: "Hold", crypto: "Hold",
     us: "BuyHold_SPY", usnews: "BuyHold_SPY", macro: "Hold_0050" };
 
@@ -77,28 +76,106 @@
     return parts.join("|");
   }
 
-  // 選用的 worker：預期回傳跟 data.json 同形（books.<key>.accounts[]，欄位 value/return/positions/trades），
-  // 或只有 {generated_ts, accounts:[…]}（視為盤中）。只在比 site-data 新時才蓋上去。
-  function overlay(base, w) {
-    if (!w || typeof w !== "object") return null;
-    var ts = num(w.generated_ts) || num(w.ts);
-    if (ts == null || ts < base.generated_ts) return null;
-    var wb = w.books || (Array.isArray(w.accounts) ? { live: { accounts: w.accounts } } : null);
-    if (!wb) return null;
-    var out = JSON.parse(JSON.stringify(base)), hit = false;
-    Object.keys(wb).forEach(function (k) {
-      var ob = out.books[k]; if (!ob || !wb[k] || !Array.isArray(wb[k].accounts)) return;
-      wb[k].accounts.forEach(function (wa) {
-        var a = (ob.accounts || []).find(function (x) { return x.name === wa.name; }); if (!a) return;
-        var eq = num(wa.equity != null ? wa.equity : wa.value);
-        if (eq != null) { a.value = eq; a.equity = eq; }
-        ["return", "today", "positions", "trades"].forEach(function (f) { if (wa[f] != null) a[f] = wa[f]; });
-        hit = true;
-      });
-    });
-    if (!hit) return null;
-    out.generated_ts = ts; if (w.generated) out.generated = w.generated;
+  // ---------------------------------------------------------------- Cloudflare 盤中 15 檔（/site/live）
+  // 2026-12-07 起盤中 15 檔由 Cloudflare Worker 記帳。/site/live 公開、CORS 只放行 https://e5alr9.github.io，
+  // 回傳的就是 data.json 裡 books.live 那個物件（publish_site.py cloud_live_book() 也是原樣放進去，只拿掉
+  // generated / generated_ts / runner 三個欄位、加上 _fetched），所以瀏覽器也照樣：驗證格式 → 拿掉那三個欄位 → 換成 books.live。
+  var LIVE_URL = "https://tw-paper-live.e5alr9.workers.dev/site/live";
+  var LIVE_POLL_MS = 12000;          // 盤中每 12 秒問一次 Cloudflare
+  var LIVE_RETRY_MS = 5 * 60e3;      // 非盤中：Cloudflare 連不上時，最多 5 分鐘再試一次
+  var LIVE_OPEN = 9 * 60, LIVE_CLOSE = 13 * 60 + 35;   // 平日 09:00～13:35（台北）才算盤中
+
+  function taipeiParts(ms) {
+    var t = new Date(ms + 8 * 3600e3);
+    return { dow: t.getUTCDay(), min: t.getUTCHours() * 60 + t.getUTCMinutes(), sec: t.getUTCSeconds(),
+      date: t.toISOString().slice(0, 10), hm: t.toISOString().slice(11, 16) };
+  }
+  function inLiveWindow(ms) {
+    var p = taipeiParts(ms == null ? Date.now() : ms);
+    return p.dow >= 1 && p.dow <= 5 && p.min >= LIVE_OPEN && p.min <= LIVE_CLOSE;
+  }
+  // 跟 publish_site.py cloud_live_book() 一樣的格式檢查
+  function validLive(b) {
+    return !!b && typeof b === "object" && !Array.isArray(b) && !!b.session && Array.isArray(b.accounts) && b.accounts.length > 0 &&
+      !!b.curves && typeof b.curves === "object" && !Array.isArray(b.curves) && Array.isArray(b.trades) &&
+      !!b.positions && typeof b.positions === "object" && !Array.isArray(b.positions);
+  }
+  // Worker 回傳 → 放進 books.live 的物件（拿掉 generated / generated_ts / runner）
+  function toLiveBook(w) {
+    if (!validLive(w)) return null;
+    var b = {};
+    Object.keys(w).forEach(function (k) { if (k !== "generated" && k !== "generated_ts" && k !== "runner") b[k] = w[k]; });
+    return b;
+  }
+  // 把 Cloudflare 的盤中帳本換進 data.json 的複本（不動原本的物件）；沒有就不換，保留 site-data 那份
+  function mergeLive(d, book) {
+    if (!d || !book) return d;
+    var out = Object.assign({}, d);
+    out.books = Object.assign({}, d.books || {}, { live: book });
     return out;
+  }
+  // 資料有沒有變：比內容，不比時間
+  function contentSig(b) { try { return b ? JSON.stringify(b) : ""; } catch (e) { return String(Math.random()); } }
+
+  // 盤中帳本的「資料時間」：交易日＋最後報價（台北）。generated_ts 是 Worker 回應當下的時間，收盤後也會一直往前跑，不能拿來看新不新。
+  function liveAsOfTs(b) {
+    if (!b || !/^\d{4}-\d{2}-\d{2}$/.test(b.session || "")) return null;
+    var t = b.last_poll || "13:30:00";
+    var ms = Date.parse(b.session + "T" + (/^\d{2}:\d{2}(:\d{2})?$/.test(t) ? t : "13:30:00") + "+08:00");
+    return isNaN(ms) ? null : Math.floor(ms / 1000);
+  }
+
+  // 共用的 Cloudflare 盤中來源：看板（index.html）和損益頁（pnl.html）各建一個，規則一樣。
+  //   盤中（平日 09:00～13:35 台北）：每 12 秒抓一次
+  //   其他時間：開頁時抓一次（拿到最後收盤；17:00 官方收盤價修正後也會拿到修正版），之後 site-data 有更新時順便再抓一次；
+  //             連不上時最多 5 分鐘再試一次
+  //   抓不到：沿用上一次抓到的 Cloudflare 版本；從來沒抓到就用 site-data 裡的 books.live
+  function createLiveFeed(opts) {
+    opts = opts || {};
+    var enabled = !opts.local && opts.live !== false;
+    var book = null, sig = "", okAt = 0, triedAt = 0, failed = false, inflight = null, error = null;
+
+    function due(now, o) {
+      if (!enabled) return false;
+      if (o.force) return true;
+      if (!triedAt) return true;                                   // 開頁第一次
+      if (inLiveWindow(now)) return now - triedAt >= LIVE_POLL_MS - 500;
+      if (o.siteUpdated) return true;                              // 非盤中：site-data 換新了，順便看 Cloudflare
+      return failed && now - triedAt >= LIVE_RETRY_MS;
+    }
+    async function fetchLive() {
+      triedAt = Date.now();
+      try {
+        var r = await withTimeout(function (signal) {
+          return fetch(LIVE_URL, { mode: "cors", headers: { Accept: "application/json" }, cache: "no-store", signal: signal });
+        }, 6000);
+        if (!r.ok) throw new Error("Cloudflare HTTP " + r.status);
+        var b = toLiveBook(await r.json());
+        if (!b) throw new Error("Cloudflare 盤中資料格式不對");
+        var s = contentSig(b), changed = s !== sig;
+        book = b; sig = s; okAt = Date.now(); failed = false; error = null;
+        return changed;
+      } catch (e) { failed = true; error = e; return false; }
+    }
+    return {
+      due: function (o) { return due(Date.now(), o || {}); },
+      triedAt: function () { return triedAt; },
+      // o: { force, siteUpdated }；回傳這次 Cloudflare 的盤中帳本內容有沒有變
+      poll: function (o) {
+        o = o || {};
+        if (!due(Date.now(), o)) return Promise.resolve(false);
+        if (!inflight) inflight = fetchLive().finally(function () { inflight = null; });
+        return inflight;
+      },
+      book: function () { return book; },
+      // 放進畫面的盤中帳本從哪來
+      info: function () {
+        var now = Date.now();
+        return { source: book ? "cloudflare" : "site-data", in_window: inLiveWindow(now), failed: failed,
+          ok_at: okAt ? Math.floor(okAt / 1000) : null, book: book, error: error,
+          as_of: book ? (book.session + " " + (book.last_poll || "")).trim() : null, as_of_ts: liveAsOfTs(book) };
+      },
+    };
   }
 
   // ---------------------------------------------------------------- 連網
@@ -106,7 +183,9 @@
     opts = opts || {};
     var local = !!opts.local;
     var snap = null, sig = "", raw = null, source = "", error = null;
-    var etag = null, apiCache = null, apiBlockedUntil = 0, workerBlockedUntil = 0, nextAt = 0, inflight = null;
+    var etag = null, apiCache = null, apiBlockedUntil = 0, nextAt = 0, inflight = null;
+    var live = createLiveFeed({ local: local, live: opts.live });
+    var siteTs = null;
 
     function json(url, init, ms) {
       return withTimeout(function (signal) { init.signal = signal; return fetch(url, init); }, ms || 8000);
@@ -138,54 +217,59 @@
       if (!r.ok) throw new Error("raw HTTP " + r.status);
       return { data: await r.json(), wait: 60000 };
     }
-    async function viaWorker(base) {
-      try {
-        var r = await json(WORKER, { mode: "cors", headers: { Accept: "application/json" }, cache: "no-store" }, 4000);
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return overlay(base, await r.json());
-      } catch (e) { workerBlockedUntil = Date.now() + 15 * 60e3; return null; }   // 沒有就算了，15 分鐘後再試
-    }
-
-    async function run() {
-      var got = null, wait = 20000, src = "";
-      error = null;
-      try {
-        if (local) { got = await (await fetch("data.local.json", { cache: "no-store" })).json(); src = "local"; wait = 5000; }
-        else {
-          if (Date.now() >= apiBlockedUntil) {
-            try { var a = await viaApi(); got = a.data; wait = a.wait; src = "GitHub API"; } catch (e) { error = e; }
+    // site：這一輪要不要去 GitHub 拿 site-data（照原本的額度節奏）；盤中每 12 秒只問 Cloudflare，不多打 GitHub
+    async function run(o) {
+      var got = null, wait = null, src = "", siteUpdated = false;
+      if (o.site) {
+        error = null;
+        try {
+          if (local) { got = await (await fetch("data.local.json", { cache: "no-store" })).json(); src = "local"; wait = 5000; }
+          else {
+            if (Date.now() >= apiBlockedUntil) {
+              try { var a = await viaApi(); got = a.data; wait = a.wait; src = "GitHub API"; } catch (e) { error = e; }
+            }
+            if (!got) { var w = await viaRaw(); got = w.data; wait = w.wait; src = "raw（約晚 5 分鐘）"; error = null; }
           }
-          if (!got) { var w = await viaRaw(); got = w.data; wait = w.wait; src = "raw（約晚 5 分鐘）"; error = null; }
-        }
-      } catch (e) { error = e; wait = 30000; }
-      if (got && (!raw || got.generated_ts >= raw.generated_ts)) raw = got; else if (got) src = source;   // 舊的不蓋新的
-      if (raw) {
-        var s = normalize(raw, src || source);
-        if (!local && Date.now() >= workerBlockedUntil) {
-          var o = await viaWorker(raw);
-          if (o) { s = normalize(o, "worker"); }
-        }
-        var g = signature(s);
-        sig = g; snap = s; source = s.source;
+        } catch (e) { error = e; wait = 30000; }
+        if (got && (!raw || raw.generated_ts == null || got.generated_ts >= raw.generated_ts)) { raw = got; siteUpdated = siteTs == null || got.generated_ts > siteTs; siteTs = got.generated_ts; }
+        else if (got) src = source;   // 舊的不蓋新的
+        nextAt = Date.now() + (wait || 20000);
       }
-      nextAt = Date.now() + wait;
+      // 盤中帳本：Cloudflare /site/live 抓得到就用它（盤中每 12 秒），抓不到就用 site-data 裡的
+      await live.poll({ force: !!o.force, siteUpdated: siteUpdated });
+      if (!raw && live.book()) raw = { books: {} };   // site-data 讀不到，但 Cloudflare 有盤中帳本：至少顯示盤中
+      if (raw) {
+        var lb = live.book(), li = live.info();
+        var siteLiveTs = liveAsOfTs(raw.books && raw.books.live);
+        if (lb && li.failed && siteLiveTs && li.as_of_ts && siteLiveTs > li.as_of_ts) lb = null;
+        var s = normalize(mergeLive(raw, lb), src || source);
+        li.source = lb ? "cloudflare" : "site-data";
+        var shown = lb || (raw.books && raw.books.live);   // 原始的 books.live（normalize 之後沒有 session / last_poll）
+        li.as_of = shown && shown.session ? (shown.session + " " + (shown.last_poll || "")).trim() : null;
+        li.as_of_ts = liveAsOfTs(shown);
+        s.live = li;
+        sig = signature(s) + "|" + li.source; snap = s; source = s.source;
+      }
       return result(false);
     }
     function result(changed) { return { snapshot: snap, changed: changed, source: source, error: error, nextAt: nextAt }; }
 
     return {
       // 可以每 10～15 秒呼叫一次；還沒到下次連網時間就直接回傳目前的快照（changed 為 false）
+      // force：這一輪一定連網（開頁、回到這一頁時用）
       poll: function (force) {
-        if (!force && snap && Date.now() < nextAt) return Promise.resolve(result(false));
-        if (!inflight) {
-          var before = sig;
-          inflight = run().then(function (r) { r.changed = sig !== before; return r; }).finally(function () { inflight = null; });
-        }
+        if (inflight) return inflight;
+        var siteDue = !!force || !snap || Date.now() >= nextAt;
+        if (!siteDue && !live.due({})) return Promise.resolve(result(false));
+        var before = sig;
+        inflight = run({ site: siteDue, force: force }).then(function (r) { r.changed = sig !== before; return r; }).finally(function () { inflight = null; });
         return inflight;
       },
       last: function () { return snap; },
     };
   }
 
-  root.PnlSource = { create: create, normalize: normalize, signature: signature };
+  root.PnlSource = { create: create, normalize: normalize, signature: signature, LIVE_URL: LIVE_URL, LIVE_POLL_MS: LIVE_POLL_MS,
+    inLiveWindow: inLiveWindow, validLive: validLive, toLiveBook: toLiveBook, mergeLive: mergeLive, liveAsOfTs: liveAsOfTs,
+    createLiveFeed: createLiveFeed };
 })(window);
