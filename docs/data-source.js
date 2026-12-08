@@ -13,7 +13,8 @@
   var API = "https://api.github.com/repos/E5alR9/tw-paper-trading/contents/data.json?ref=site-data";
   var RAW = "https://raw.githubusercontent.com/E5alR9/tw-paper-trading/site-data/data.json";
   // 之後才會有的更快來源：可有可無，連不上（沒部署、被 CORS 擋、逾時）就安靜地繼續用 site-data
-  var WORKER = "https://tw-paper-live.e5alr9.workers.dev/status";
+  var WORKER = "https://tw-paper-live.e5alr9.workers.dev/status";   // （舊的，留著當說明）
+  var WORKER_SITES = { live: "https://tw-paper-live.e5alr9.workers.dev/site/live", wide: "https://tw-paper-wide.e5alr9.workers.dev/site/wide" };
   var BENCH = { daily: "BuyHold_0050", rank: "BuyHold_0050", news: "BuyHold_0050", live: "Hold", wide: "Hold", crypto: "Hold",
     us: "BuyHold_SPY", usnews: "BuyHold_SPY", macro: "Hold_0050" };
 
@@ -138,12 +139,19 @@
       if (!r.ok) throw new Error("raw HTTP " + r.status);
       return { data: await r.json(), wait: 60000 };
     }
+    // 2026-12-09：盤中 15 檔（tw-paper-live）和盤中多盯（tw-paper-wide）都從 Cloudflare 拿；兩邊都讀不到才算失敗
     async function viaWorker(base) {
-      try {
-        var r = await json(WORKER, { mode: "cors", headers: { Accept: "application/json" }, cache: "no-store" }, 4000);
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return overlay(base, await r.json());
-      } catch (e) { workerBlockedUntil = Date.now() + 15 * 60e3; return null; }   // 沒有就算了，15 分鐘後再試
+      var urls = { live: WORKER_SITES.live, wide: WORKER_SITES.wide }, books = {}, ts = 0;
+      await Promise.all(Object.keys(urls).map(async function (k) {
+        try {
+          var r = await json(urls[k], { mode: "cors", headers: { Accept: "application/json" }, cache: "no-store" }, 4000);
+          if (!r.ok) return;
+          var b = await r.json();
+          if (b && Array.isArray(b.accounts) && b.accounts.length) { books[k] = b; ts = Math.max(ts, num(b.generated_ts) || 0); }
+        } catch (e) { /* 這一本讀不到就用 data.json 的 */ }
+      }));
+      if (!Object.keys(books).length) { workerBlockedUntil = Date.now() + 15 * 60e3; return null; }   // 都沒有就算了，15 分鐘後再試
+      return overlay(base, { generated_ts: Math.max(ts, base.generated_ts), books: books });
     }
 
     async function run() {

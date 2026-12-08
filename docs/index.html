@@ -117,6 +117,10 @@ const LOCAL = new URLSearchParams(location.search).has("local");
 const API_URL = "https://api.github.com/repos/E5alR9/tw-paper-trading/contents/data.json?ref=site-data";
 const RAW_URL = "https://raw.githubusercontent.com/E5alR9/tw-paper-trading/site-data/data.json";
 const POLL_MS = 75000;
+// 2026-12-09：台股「盤中」「盤中多盯」直接讀 Cloudflare（即時，不用等負責上傳網站的電腦）；讀不到就用 data.json 裡的那份
+const LIVE_URLS = { live: "https://tw-paper-live.e5alr9.workers.dev/site/live", wide: "https://tw-paper-wide.e5alr9.workers.dev/site/wide" };
+const LIVE_MS = 20000;
+let LIVE = {}, LIVE_SIG = {};
 let useApi = true;
 // 打開網頁先看一般帳本；總覽放最後
 const HOME = "daily";
@@ -152,27 +156,51 @@ async function fetchData() {
   return r.json();
 }
 
+// 盤中兩本從 Cloudflare 拿；有變（交易日、最後一輪時間、各帳戶市值）才回 true
+async function fetchLive() {
+  if (LOCAL) return false;
+  let changed = false;
+  await Promise.all(Object.entries(LIVE_URLS).map(async ([k, url]) => {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 8000);
+    try {
+      const r = await fetch(url, { cache: "no-store", signal: ac.signal });
+      if (!r.ok) return;
+      const b = await r.json();
+      if (!b || !b.session || !Array.isArray(b.accounts) || !b.accounts.length || !b.curves || !Array.isArray(b.trades) || !b.positions) return;
+      const sig = [b.session, b.last_poll, b.trades.length, ...b.accounts.map((a) => a.value)].join("|");
+      if (LIVE_SIG[k] !== sig) changed = true;
+      LIVE_SIG[k] = sig; LIVE[k] = b;
+    } catch (e) { /* 讀不到就用 data.json 裡的 */ } finally { clearTimeout(t); }
+  }));
+  return changed;
+}
+function mergeLive() { if (DATA) for (const [k, b] of Object.entries(LIVE)) DATA.books[k] = b; }
+
 let loading = false;
 async function load() {
   if (loading) return;
   loading = true;
   try {
     const d = await fetchData();
-    if (!DATA || d.generated_ts >= DATA.generated_ts) { DATA = d; render(); }  // raw 可能比 API 舊，舊的不蓋新的
+    if (!DATA || d.generated_ts >= DATA.generated_ts) { DATA = d; await fetchLive(); mergeLive(); render(); }  // raw 可能比 API 舊，舊的不蓋新的
     else freshness();
   } catch (e) {
     $("#fresh").innerHTML = `<span><span class="dot stale"></span>讀不到資料（${esc(e.message)}），等一下會自動再試</span>`;
   } finally { loading = false; }
 }
+async function loadLive() {
+  if (!DATA || loading) return;
+  if (await fetchLive()) { mergeLive(); render(); }
+}
 
 function freshness() {
   const age = Math.round((Date.now() / 1000 - DATA.generated_ts) / 60);
-  const stale = age > 20;
+  const stale = age > 150;
   $("#fresh").innerHTML =
     `<span><span class="dot${stale ? " stale" : ""}"></span>資料時間 ${esc(DATA.generated)}（台北，${age < 1 ? "剛剛" : age + " 分鐘前"}）</span>` +
-    `<span>台股盤中每分鐘更新、其他時間每 5 分鐘；這頁開著會自己更新</span>`;
+    `<span>台股盤中兩本直接讀 Cloudflare（約 20 秒更新）；其他帳本約每小時更新；這頁開著會自己更新</span>`;
   $("#banner").innerHTML = stale
-    ? `<div class="banner">資料已經 ${age} 分鐘沒有更新：負責上傳的電腦可能沒開，恢復後會自動補上。</div>` : "";
+    ? `<div class="banner">其他帳本已經 ${age} 分鐘沒有更新：負責上傳的雲端主機可能還沒醒，醒來會自動補上（盤中兩本不受影響）。</div>` : "";
 }
 
 function render() {
@@ -426,6 +454,7 @@ $("#next").addEventListener("click", () => go(1));
 })();
 load();
 setInterval(() => { if (document.visibilityState === "visible") load(); }, POLL_MS);
+setInterval(() => { if (document.visibilityState === "visible") loadLive(); }, LIVE_MS);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load(); });
 </script>
 </body>
