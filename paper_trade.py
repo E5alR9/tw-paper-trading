@@ -46,6 +46,7 @@ import pandas as pd
 from data import warehouse as wh
 from data.tw_sources import (EVENT_COLUMNS, SourceError, adjust, align_events, finmind_dividend_amounts,
                              finmind_splits, infer_split_ratio)
+from paper import agents
 from paper.engine import STATE_VERSION, new_state, process_day, summarize
 from paper.rank_engine import CASH, STATE_VERSION as RANK_STATE_VERSION, new_rank_state, process_rank_day, summarize_rank
 from strategies.decision.jev_model import JEVDecisionModel
@@ -401,6 +402,8 @@ def cmd_run(args) -> int:
     last = state["last_processed"]
     if last >= cutoff:
         log(f"已經是最新（處理到 {last}）")
+        if agents.apply_daily_late(state, ROOT, taipei_now(), log=log):
+            save_state(state, args.state)
         write_status(args.state, True, f"已經是最新（處理到 {last}）"); return 0
     start = state["start_date"]
     anchor = shift_days(start, -WARMUP_DAYS)
@@ -412,8 +415,20 @@ def cmd_run(args) -> int:
     if not dates:
         msg = f"沒有新的交易日（處理到 {last}）"
         log(msg)
+        if agents.apply_daily_late(state, ROOT, taipei_now(), log=log):
+            save_state(state, args.state)
         write_status(args.state, True, msg); return 0
     sigs = signals_for_dates(cfg, data, dates)
+    # AI 親手操盤帳戶：第一次跑到就開戶（從上次處理到的那天起算 100 萬），訊號來自 agents/<名字>.json
+    for name in agents.AGENTS:
+        if name not in state["accounts"]:
+            state["accounts"][name] = agents.new_daily_account(state, last)
+            log(f"開了 {name} 親手操盤帳戶（從 {last} 起算）")
+    now = taipei_now()
+    for name in agents.AGENTS:
+        orders = agents.load_orders(ROOT, name, log=log)
+        for d in dates:
+            sigs[d][name] = agents.daily_signals(orders, d, cfg["symbols"], now, name, log=log)
     for d in dates:
         process_day(state, d, bars_on(data, d), sigs[d])
         accs = state["accounts"].values()
@@ -558,6 +573,23 @@ def cmd_init_rank(args) -> int:
     return 0
 
 
+def _rank_agent_snapshot(state: dict, now) -> bool:
+    """AI 帳戶看完最後處理日收盤下的單先記進帳本（下一個交易日開盤才成交）：之後再改檔案也不算數，不會偷看到隔天開盤。"""
+    d, got_any = state["last_processed"], False
+    for name in agents.AGENTS:
+        got = agents.rank_weights(agents.load_orders(ROOT, name, log=log), d, now, name, log=log)
+        if got is None:
+            continue
+        w, cash = got
+        weights = {**w, CASH: cash} if (w and cash > 0) else (w or {CASH: 1.0})
+        nxt = state.setdefault("agent_next", {})
+        if nxt.get(name) != {"date": d, "weights": weights}:
+            nxt[name] = {"date": d, "weights": weights}
+            got_any = True
+            log(f"排名選股：{name} {d} 的單收到了，下個交易日開盤調整")
+    return got_any
+
+
 def cmd_run_rank(args) -> int:
     path = rank_state_path(args.state)
     if not os.path.exists(path):
@@ -573,7 +605,15 @@ def cmd_run_rank(args) -> int:
     sync_warehouse(anchor, cutoff, parts=wh.MONTHLY_PARTS)
     days = trading_days(last, cutoff)  # 含 last 本身，方便知道前一個交易日
     if len(days) < 2:
-        log(f"排名選股：沒有新的交易日（處理到 {last}）"); note(True, f"沒有新的交易日（處理到 {last}）"); return 0
+        log(f"排名選股：沒有新的交易日（處理到 {last}）")
+        if any(n in state["accounts"] for n in agents.AGENTS) and _rank_agent_snapshot(state, taipei_now()):
+            save_state(state, path)
+        note(True, f"沒有新的交易日（處理到 {last}）"); return 0
+    for name in agents.AGENTS:  # AI 親手操盤帳戶：第一次跑到就開戶
+        if name not in state["accounts"]:
+            state["accounts"][name] = agents.new_rank_account(state, last)
+            log(f"排名選股：開了 {name} 親手操盤帳戶（從 {last} 起算）")
+    now = taipei_now()
     con = wh.connect()
     try:
         for prev_d, d in zip(days, days[1:]):
@@ -582,7 +622,13 @@ def cmd_run_rank(args) -> int:
             if d[:7] != prev_d[:7]:  # 每月第一個交易日開盤換股，用上個月最後一個交易日的分數
                 signal = prev_d
                 targets = rank_targets(cfg, signal)
-            need = held | ({s for t in targets.values() for s in t} if targets else set())
+            for name, want in list(state.get("agent_next", {}).items()):  # 看完 prev_d 收盤下的單，d 開盤調整
+                if want["date"] == prev_d:
+                    targets = dict(targets or {})
+                    targets[name] = want["weights"]
+                    signal = signal or prev_d
+                    del state["agent_next"][name]
+            need = held | ({s for t in targets.values() for s in t if s != CASH} if targets else set())
             bars, events = rank_day_inputs(con, d, prev_d, need, base_dir_for(args.state), anchor)
             detect_rank_splits(state, d, bars, events)
             process_rank_day(state, d, bars, events, targets, signal, log=log)
@@ -591,6 +637,7 @@ def cmd_run_rank(args) -> int:
                 log(f"排名選股 {d}：" + (f"換股（訊號日 {signal}），" if targets else "") + f"成交 {n} 筆")
     finally:
         con.close()
+    _rank_agent_snapshot(state, now)
     save_state(state, path)
     log(f"排名選股：處理到 {state['last_processed']}")
     note(True, f"處理到 {state['last_processed']}")
