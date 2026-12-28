@@ -1,0 +1,45 @@
+name: Claude 親手操盤
+on:
+  schedule:
+    - cron: "30 1 * * 1-5"   # 台北 09:30：盤中兩本
+    - cron: "30 4 * * 1-5"   # 台北 12:30：盤中兩本
+    - cron: "30 9 * * 1-5"   # 台北 17:30：收盤後兩本
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: claude-agent
+  cancel-in-progress: false
+jobs:
+  trade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: 判斷盤中還是收盤後
+        id: mode
+        run: |
+          if [ "$(TZ=Asia/Taipei date +%H)" -ge 14 ]; then echo "mode=close" >> "$GITHUB_OUTPUT"; else echo "mode=intraday" >> "$GITHUB_OUTPUT"; fi
+      - uses: anthropics/claude-code-action@v1
+        env:
+          AGENT_TOKEN: ${{ secrets.AGENT_TOKEN_CLAUDE }}
+          MODE: ${{ steps.mode.outputs.mode }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: "--max-turns 40 --allowedTools Bash,Read,Edit,Write,WebSearch,WebFetch"
+          prompt: |
+            你是台股模擬盤（假錢）裡的 Claude 親手操盤帳戶。先讀 agents/README.md，照裡面的規則操作，只能用現在拿得到的資訊。
+            環境變數 MODE 是 intraday 或 close，AGENT_TOKEN 是你的盤中鑰匙（不要印出來，不要寫進任何檔案）。
+            - MODE=intraday：用 curl 對 tw-paper-live 和 tw-paper-wide 各 GET /agent 看現金、持股和報價，決定要不要買賣，再 POST /agent/orders。每個請求都加 -A "tw-paper-agent/1.0"（Cloudflare 會擋預設的 User-Agent）。note 用一句中文寫理由。
+            - MODE=close：決定今天（台北日期）一般帳本和排名選股的單，只改 agents/Claude.json 的 daily、rank、note 三個欄位裡今天這一天。不要改別的檔案。
+            最後用三行以內說你做了什麼。
+      - name: 推上 agents/Claude.json
+        if: steps.mode.outputs.mode == 'close'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add agents/Claude.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Claude orders for $(TZ=Asia/Taipei date +%F)"
+          git pull --rebase --quiet
+          git push
